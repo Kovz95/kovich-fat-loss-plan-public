@@ -11,10 +11,10 @@ export function kgToLb(kg: number): number { return kg * LB_PER_KG; }
 //  LB bar: 45 lb + plates [45, 35, 25, 10, 5, 2.5] → smallest pair = 5 lb
 //  KG bar: 20 kg + plates [25, 20, 15, 10, 5, 2.5, 1.25] → smallest pair = 2.5 kg
 export function plateRoundLb(weight: number): number {
-  return Math.round(weight / 2.5) * 2.5;
+  return Math.round(weight / 5) * 5;
 }
 export function plateRoundKg(weight: number): number {
-  return Math.round(weight / 1.25) * 1.25;
+  return Math.round(weight / 2.5) * 2.5;
 }
 
 // Plate math: given a total weight and unit, return the per-side plate stack as a string.

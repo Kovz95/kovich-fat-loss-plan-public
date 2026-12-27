@@ -97,11 +97,11 @@ In priority order:
 
 1. **Live DB on Vultr** (`/opt/cut-plan-app/data.db`) — exercises, training phases, set logs, daily logs. None of this is hardcoded in the repo.
 2. **`client/src/lib/planData.ts`** — plan constants and day-type targets. (The meal plan is `client/src/lib/coachPlan2027.ts`.)
-3. **`complete-protocol-v3.5.pdf`** — the protocol spec that `client/src/lib/dailyTarget.ts` and `client/src/lib/protocolTables.ts` are transcribed from. Current as of 27 July 2026 and agrees with the app: 18 phases, baseline 205.0 lb / 24.0% BF / 155.8 lb FFM, 156-week horizon, goal 190 lb @ 10% BF with FFM 171.0 and raw FFMI 21.95.
+3. **`complete-protocol-v3.5.pdf`** — the protocol spec that `client/src/lib/dailyTarget.ts` and `client/src/lib/protocolTables.ts` are transcribed from. Current as of 27 July 2026 and agrees with the app: 18 phases, baseline 205.0 lb / 24.0% BF / 155.8 lb FFM, 156-week horizon (its last phase ends in week 154, which is what the app shows), goal 190 lb @ 10% BF with FFM 171.0 and raw FFMI 21.95.
 
 Any change must leave the live DB, this repo, and the v3.5 protocol document in agreement.
 
-**`cut_plan_complete.pdf` is retired** (2026-08-19) and is no longer part of that parity rule. It described a 52-week fat-loss-only program with 7 phases (Cut 1-4 + Break 1-3) and a different baseline; the live program is a 156-week recomposition with 18 phases. Its phase names no longer resolve against the database. Archived under `archive/retired-docs/` with a full diff and the open FFM-baseline discrepancy documented — see that README before reviving any figure from it.
+**`cut_plan_complete.pdf` is retired** (2026-08-19) and is no longer part of that parity rule. It described a 52-week fat-loss-only program with 7 phases (Cut 1-4 + Break 1-3) and a different baseline; the live program is a 154-week recomposition with 18 phases. Its phase names no longer resolve against the database. Archived under `archive/retired-docs/` with a full diff and the open FFM-baseline discrepancy documented — see that README before reviving any figure from it.
 
 ## HTTPS
 

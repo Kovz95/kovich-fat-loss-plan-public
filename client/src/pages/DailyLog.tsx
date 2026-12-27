@@ -269,7 +269,7 @@ export default function DailyLog() {
           </CardTitle>
           {phase && (
             <p className="text-xs text-muted-foreground tabular-nums">
-              Week {week} · {phase.name} · target {phase.kcal ?? phase.tdee} kcal · {phase.protein} g protein
+              {week < 1 ? "Before the program starts" : `Week ${week} · ${phase.name}`} · target {phase.kcal ?? phase.tdee} kcal · {phase.protein} g protein
             </p>
           )}
         </CardHeader>

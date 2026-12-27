@@ -276,8 +276,8 @@ Cards:
 - Macros by phase (weekly average)
 - Targets by day type
 - Day-type rotation
-- Approved foods
-- Off-limits
+- ~~Approved foods~~ (removed: listed foods by type, the meal plan already names them)
+- ~~Off-limits~~ (removed: it contradicted the meal plan)
 - Refeed, rest-day and maintenance rules
 
 Tables:

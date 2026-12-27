@@ -119,7 +119,7 @@ export function PlateCalculator({ mainUnit = "lb" }: { mainUnit?: "lb" | "kg" })
                   <span className="text-xs uppercase tracking-wider text-muted-foreground">Loaded total</span>
                   <span className="text-lg font-semibold tabular-nums">{result.snapped % 1 === 0 ? result.snapped.toFixed(0) : result.snapped.toFixed(unit === "lb" ? 1 : 2)} {unit}</span>
                   {Math.abs(result.snapped - targetNum) > 0.01 && (
-                    <span className="text-xs text-muted-foreground">(snapped from {targetNum} {unit})</span>
+                    <span className="text-xs text-muted-foreground">(nearest you can load to {targetNum} {unit})</span>
                   )}
                 </div>
                 <div className="flex items-baseline gap-2 flex-wrap">

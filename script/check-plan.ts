@@ -36,7 +36,7 @@ for (const [i, p] of PHASES.entries()) {
   else if (m.weekRange !== `Wk ${p.weekStart}-${p.weekEnd}`) fail("macros", `${p.name}: MACROS weekRange "${m.weekRange}"`);
   if (!CAFFEINE_PROTOCOL[i]?.phase.startsWith(`${p.name} (Wk ${p.weekStart}-${p.weekEnd})`)) fail("caffeine", `${p.name}: caffeine row "${CAFFEINE_PROTOCOL[i]?.phase}"`);
 }
-if (TARGET.horizonWeeks !== PHASES[PHASES.length - 1].weekEnd + 2) warn("schedule", `TARGET.horizonWeeks ${TARGET.horizonWeeks} vs last phase end ${PHASES[PHASES.length - 1].weekEnd}`);
+if (TARGET.horizonWeeks !== PHASES[PHASES.length - 1].weekEnd) fail("schedule", `TARGET.horizonWeeks ${TARGET.horizonWeeks} vs last phase end ${PHASES[PHASES.length - 1].weekEnd}`);
 
 // ------------------------------------------------------------ calories / tdee / pace
 for (const [i, p] of PHASES.entries()) {

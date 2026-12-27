@@ -151,7 +151,7 @@ export default function WeeklyReviewPage() {
             <div className="flex items-center gap-2">
               <Label className="text-xs text-muted-foreground">Week</Label>
               <Select value={week.toString()} onValueChange={v => { setWeekTouched(true); setWeek(parseInt(v)); }}>
-                <SelectTrigger data-testid="select-week" className="w-32"><SelectValue /></SelectTrigger>
+                <SelectTrigger data-testid="select-week" className="w-44"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: TARGET.horizonWeeks }, (_, i) => i + 1).map(w => (
                     <SelectItem key={w} value={w.toString()}>Week {w}{w === currentWeek ? " (now)" : ""}</SelectItem>

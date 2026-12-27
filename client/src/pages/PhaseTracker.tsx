@@ -391,7 +391,7 @@ export default function PhaseTracker() {
         <CardHeader>
           <CardTitle className="text-lg">{TOTAL_WEEKS}-week map</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Each square is one week. Color shows phase. Filled squares are weeks you've logged at least one day.
+            Each square is one week, colored by phase. Solid weeks have at least one logged day; outlined weeks have none.
           </p>
         </CardHeader>
         <CardContent>
@@ -419,7 +419,8 @@ export default function PhaseTracker() {
             <LegendDot className="bg-[hsl(var(--phase-break))]" label="Maintenance / gate" />
             <LegendDot className="bg-[hsl(var(--phase-cut1))]" label="Build" />
             <LegendDot className="ring-2 ring-foreground/60" label="Current week" />
-            <LegendDot className="opacity-40" label="Future" />
+            <LegendDot className="bg-transparent border border-muted-foreground" label="Nothing logged" />
+            <LegendDot className="bg-muted-foreground/20" label="Future" />
           </div>
         </CardContent>
       </Card>
@@ -483,28 +484,27 @@ function WeekCell({
   week: number; phase: string; status: "past" | "current" | "future"; logged: boolean; date: Date;
 }) {
   // Keyed on phase TYPE, not phase id, so it survives plan-version changes.
-  const phaseBg: Record<string, string> = {
-    build: "bg-[hsl(var(--phase-cut1))]",
-    cut: "bg-[hsl(var(--phase-cut2))]",
-    deep_cut: "bg-[hsl(var(--phase-cut4))]",
-    maintenance: "bg-[hsl(var(--phase-break))]",
+  const phaseVar: Record<string, string> = {
+    build: "--phase-cut1", cut: "--phase-cut2", deep_cut: "--phase-cut4", maintenance: "--phase-break",
   };
-  const base = phaseBg[phase] ?? "bg-muted";
+  const color = (alpha: number) => `hsl(var(${phaseVar[phase] ?? "--muted-foreground"}) / ${alpha})`;
+  const state = status === "future" ? "future" : logged ? "logged" : "empty";
   return (
     <div
-      title={`Week ${week} · ${fmtDateShort(date)}${logged ? " · logged" : ""}`}
+      title={`Week ${week} · ${fmtDateShort(date)}${state === "logged" ? " · logged" : state === "empty" ? " · nothing logged" : ""}`}
       data-testid={`cell-week-${week}`}
+      data-state={state}
       className={cn(
-        "aspect-square rounded-sm relative",
-        base,
-        status === "future" && "opacity-40",
+        "aspect-square rounded-sm border flex items-center justify-center text-[10px] font-medium tabular-nums",
+        state === "logged" ? "text-black/80" : "text-muted-foreground",
         status === "current" && "ring-2 ring-foreground/70",
-        logged && status !== "future" && "after:absolute after:inset-1 after:rounded-[2px] after:border after:border-background/60"
       )}
+      style={{
+        backgroundColor: color(state === "logged" ? 1 : state === "future" ? 0.18 : 0),
+        borderColor: state === "future" ? "transparent" : color(state === "logged" ? 1 : 0.7),
+      }}
     >
-      <span className="absolute inset-0 flex items-center justify-center text-[9px] font-medium tabular-nums text-background/80 mix-blend-overlay">
-        {week}
-      </span>
+      {week}
     </div>
   );
 }
