@@ -52,3 +52,27 @@ export function phaseDates(programStart: string, name: string): { start: string;
   const p = PHASE_SCHEDULE.find(x => x.name === name);
   return p ? { start: weekStartDate(programStart, p.weekStart), end: weekEndDate(programStart, p.weekEnd) } : null;
 }
+
+// --------------------------------------------------------------- week numbers
+// A record's week always follows from its date. Reviews carry only a week and
+// DEXA scans carry a typed one, so those two are translated when the start moves.
+
+const dayNumber = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86_400_000; };
+
+/** Program week and diet phase of a date. Before the start, week is 0 or less and phase is null. */
+export function weekAndPhase(date: string, programStart: string): { week: number; phase: string | null } {
+  const week = Math.floor((dayNumber(date) - dayNumber(programStart)) / 7) + 1;
+  return { week, phase: PHASE_SCHEDULE.find(p => week >= p.weekStart && week <= p.weekEnd)?.name ?? null };
+}
+
+/** A saved review's week under a new start date: the week its middle day now falls in. */
+export function moveReviewWeek(week: number, oldStart: string, newStart: string): number {
+  return weekAndPhase(addDaysISO(weekStartDate(oldStart, week), 3), newStart).week;
+}
+
+/** A DEXA scan's week under a new start date. Keeps a scan done a week either side of its milestone on that milestone. */
+export function moveScanWeek(week: number, date: string, oldStart: string, newStart: string): number {
+  const by = (start: string) => Math.max(0, weekAndPhase(date, start).week);
+  const offset = week - by(oldStart);
+  return Math.max(0, by(newStart) + (Math.abs(offset) <= 1 ? offset : 0));
+}

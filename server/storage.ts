@@ -22,7 +22,7 @@ import Database from "better-sqlite3";
 import { eq, desc, asc, and, or, isNull, sql } from "drizzle-orm";
 import { V97_EXERCISES } from "./exerciseSeed";
 import { EXERCISE_LIBRARY } from "./exerciseLibrary";
-import { PHASE_SCHEDULE, weekStartDate, weekEndDate } from "@shared/phaseSchedule";
+import { PHASE_SCHEDULE, weekStartDate, weekEndDate, weekAndPhase, moveReviewWeek, moveScanWeek } from "@shared/phaseSchedule";
 import { isDeficitPhase, overrideUntil, resolvePhase, scheduledPhase } from "@shared/activePhase";
 
 /** Today's date where the user is (APP_TIMEZONE), not in UTC. */
@@ -516,7 +516,12 @@ export class DatabaseStorage implements IStorage {
   getDailyLogByDate(date: string): DailyLog | undefined {
     return db.select().from(dailyLogs).where(eq(dailyLogs.date, date)).get();
   }
-  upsertDailyLog(log: InsertDailyLog): DailyLog {
+  /** Week and phase always come from the date, whatever the caller sent. */
+  private stampWeek<T extends { date: string }>(row: T): T & { week: number; phase: string | null } {
+    return { ...row, ...weekAndPhase(row.date, this.getSettings().programStartDate) };
+  }
+  upsertDailyLog(input: InsertDailyLog): DailyLog {
+    const log = this.stampWeek(input);
     const existing = db.select().from(dailyLogs).where(eq(dailyLogs.date, log.date)).get();
     if (existing) {
       return db.update(dailyLogs).set(log).where(eq(dailyLogs.date, log.date)).returning().get();
@@ -545,6 +550,9 @@ export class DatabaseStorage implements IStorage {
   getWeeklyReviews(): WeeklyReview[] {
     return db.select().from(weeklyReviews).orderBy(asc(weeklyReviews.week)).all();
   }
+  deleteWeeklyReview(week: number): boolean {
+    return db.delete(weeklyReviews).where(eq(weeklyReviews.week, week)).run().changes > 0;
+  }
   upsertWeeklyReview(r: InsertWeeklyReview): WeeklyReview {
     const existing = db.select().from(weeklyReviews).where(eq(weeklyReviews.week, r.week)).get();
     if (existing) {
@@ -560,7 +568,7 @@ export class DatabaseStorage implements IStorage {
     return db.insert(strengthLogs).values({ ...log, e1rm }).returning().get();
   }
   getPhaseTransitions(): PhaseTransition[] {
-    return db.select().from(phaseTransitions).orderBy(asc(phaseTransitions.week)).all();
+    return db.select().from(phaseTransitions).orderBy(asc(phaseTransitions.week), asc(phaseTransitions.date)).all();
   }
   createPhaseTransition(t: InsertPhaseTransition): PhaseTransition {
     return db.insert(phaseTransitions).values(t).returning().get();
@@ -675,10 +683,10 @@ export class DatabaseStorage implements IStorage {
     // Explicit ISO timestamp so the WorkoutTimer can parse a real start instant
     // (Drizzle was inserting the literal string "CURRENT_TIMESTAMP" otherwise).
     const now = new Date().toISOString().replace("T", " ").replace(/\.\d+Z$/, "");
-    return db.insert(workoutSessions).values({ ...s, createdAt: now }).returning().get();
+    return db.insert(workoutSessions).values({ ...this.stampWeek(s), createdAt: now }).returning().get();
   }
   updateWorkoutSession(id: number, s: Partial<InsertWorkoutSession>): WorkoutSession {
-    return db.update(workoutSessions).set(s).where(eq(workoutSessions.id, id)).returning().get();
+    return db.update(workoutSessions).set(s.date ? this.stampWeek({ ...s, date: s.date }) : s).where(eq(workoutSessions.id, id)).returning().get();
   }
   deleteWorkoutSession(id: number): void {
     db.delete(setLogs).where(eq(setLogs.sessionId, id)).run();
@@ -1132,14 +1140,6 @@ export class DatabaseStorage implements IStorage {
 
   // Server-side phase/week recompute for rows we KEEP after a date shift.
   // PHASES table mirrors client/src/lib/planData.ts — kept in sync manually.
-  private recomputeWeekAndPhase(dateISO: string, programStartISO: string): { week: number; phase: string | null } {
-    // Whole calendar days via UTC (no DST drift), then the 18-phase schedule.
-    const toDay = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86_400_000; };
-    const week = Math.floor((toDay(dateISO) - toDay(programStartISO)) / 7) + 1;
-    const p = PHASE_SCHEDULE.find(x => week >= x.weekStart && week <= x.weekEnd);
-    return { week, phase: p?.name ?? null };
-  }
-
   // Bump every kept row's `week` and `phase` to reflect the new programStart.
   recomputeWeeksForAllKeptRows(newStartISO: string) {
     const upd = (table: "daily_logs" | "strength_logs" | "workout_sessions") => {
@@ -1147,15 +1147,31 @@ export class DatabaseStorage implements IStorage {
       const stmt = sqlite.prepare(`UPDATE ${table} SET week = ?, phase = ? WHERE id = ?`);
       for (const r of rows) {
         if (!r.date) continue;
-        const { week, phase } = this.recomputeWeekAndPhase(r.date, newStartISO);
+        const { week, phase } = weekAndPhase(r.date, newStartISO);
         stmt.run(week, phase, r.id);
       }
     };
     upd("daily_logs");
     upd("strength_logs");
     upd("workout_sessions");
-    // weekly_reviews keys on week itself — wipe is the right call if you change start date.
-    // We leave that decision to the caller (toggle on the restart payload).
+  }
+
+  /** Reviews and DEXA scans that survive a start-date change keep describing the same days. */
+  private moveReviewsAndScans(oldStart: string, newStart: string) {
+    if (oldStart === newStart) return;
+    sqlite.transaction(() => {
+      const reviews = sqlite.prepare("SELECT id, week FROM weekly_reviews").all() as { id: number; week: number }[];
+      // week is unique, so step out of the way before taking the new numbers.
+      sqlite.prepare("UPDATE weekly_reviews SET week = week + 1000000").run();
+      const setReview = sqlite.prepare("UPDATE weekly_reviews SET week = ?, phase = ? WHERE id = ?");
+      for (const r of reviews) {
+        const week = moveReviewWeek(r.week, oldStart, newStart);
+        setReview.run(week, weekAndPhase(weekStartDate(newStart, week), newStart).phase, r.id);
+      }
+      const scans = sqlite.prepare("SELECT id, week, date FROM phase_transitions").all() as { id: number; week: number; date: string }[];
+      const setScan = sqlite.prepare("UPDATE phase_transitions SET week = ? WHERE id = ?");
+      for (const t of scans) setScan.run(moveScanWeek(t.week, t.date, oldStart, newStart), t.id);
+    })();
   }
 
   restartPlan(args: {
@@ -1193,6 +1209,7 @@ export class DatabaseStorage implements IStorage {
     });
 
     // Recompute week/phase for any rows that survived the wipe
+    this.moveReviewsAndScans(existing.programStartDate, args.newStartDate);
     this.recomputeWeeksForAllKeptRows(args.newStartDate);
 
     // Re-anchor training_phases to the new program start date so the
@@ -1250,7 +1267,7 @@ export class DatabaseStorage implements IStorage {
     const name = this.getActiveTrainingPhase()?.name;
     if (name && PHASE_SCHEDULE.some(p => p.name === name)) return isDeficitPhase(name) ? name : null;
     const start = this.getSettings()?.programStartDate;
-    const diet = start ? this.recomputeWeekAndPhase(todayInAppZone(), start).phase : null;
+    const diet = start ? weekAndPhase(todayInAppZone(), start).phase : null;
     return isDeficitPhase(diet) ? diet : null;
   }
   getTrainingPhaseById(id: number): TrainingPhase | undefined {
@@ -1311,3 +1328,7 @@ export class DatabaseStorage implements IStorage {
 }
 
 export const storage = new DatabaseStorage();
+
+// Repair week and phase labels on rows saved without them (for example sessions
+// started from a template before this was derived from the date). Labels only.
+storage.recomputeWeeksForAllKeptRows(storage.getSettings().programStartDate);

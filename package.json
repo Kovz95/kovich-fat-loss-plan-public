@@ -9,7 +9,7 @@
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
     "db:push": "drizzle-kit push",
-    "test": "tsx script/test-plan-variant.ts && tsx script/test-progress.ts && tsx script/test-log-calendar.ts && tsx script/test-nav.ts && tsx script/test-trajectory.ts && tsx script/test-limits.ts && tsx script/test-active-phase.ts && tsx script/test-units.ts && tsx script/test-duration.ts && tsx script/check-plan.ts --strict && tsx script/check-training.ts --strict && tsx script/test-coach-plan-2027.ts",
+    "test": "tsx script/test-plan-variant.ts && tsx script/test-progress.ts && tsx script/test-log-calendar.ts && tsx script/test-nav.ts && tsx script/test-trajectory.ts && tsx script/test-limits.ts && tsx script/test-active-phase.ts && tsx script/test-week-numbers.ts && tsx script/test-units.ts && tsx script/test-duration.ts && tsx script/check-plan.ts --strict && tsx script/check-training.ts --strict && tsx script/test-coach-plan-2027.ts",
     "check:plan": "tsx script/check-plan.ts && tsx script/check-training.ts"
   },
   "dependencies": {
