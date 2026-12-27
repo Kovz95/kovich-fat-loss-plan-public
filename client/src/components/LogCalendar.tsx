@@ -96,7 +96,7 @@ export function LogCalendar({
             if (!d) return <div key={`blank-${i}`} aria-hidden="true" />;
             const s = status.get(d) ?? "none";
             const log = byDate.get(d);
-            const isFuture = d > today;
+            const isFuture = d > today && !log; // a future day with an entry stays open so it can be deleted
             const isToday = d === today;
             const isSelected = d === selected;
             const dayNum = Number(d.slice(8));

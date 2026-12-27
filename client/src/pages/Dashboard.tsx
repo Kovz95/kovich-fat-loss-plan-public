@@ -6,6 +6,7 @@ import { ArrowRight, AlertTriangle, AlertCircle, Info, CheckCircle2 } from "luci
 import type { DailyLog, WeeklyReview, Settings } from "@shared/schema";
 import { PHASES, BASELINE, TARGET, PROGRAM_START, getPhaseForWeek, rewriteDayStructure, VERSION, PROTOCOL_VERSION, caffeineCeilingMg } from "@/lib/planData";
 import { localTodayISO, programWeek, trendWeights, trendRate, dayTarget, evaluatePace, phaseConstForWeek } from "@/lib/progress";
+import type { DataIssue } from "@shared/limits";
 import { evaluateAlerts, type Alert } from "@/lib/alerts";
 import { WeightTrajectory } from "@/components/WeightTrajectory";
 import { RestartPlanDialog } from "@/components/RestartPlanDialog";
@@ -18,6 +19,8 @@ export default function Dashboard() {
   // returns 140; recovery returns 145, and the fragment is rewritten so the
   // Day mix stat matches the actual prescribed volume.
   const { data: volumeData } = useQuery<{ totalSetsBaseline: number; setsAsWritten?: boolean }>({ queryKey: ["/api/volume"] });
+
+  const { data: issues = [] } = useQuery<DataIssue[]>({ queryKey: ["/api/data-check"], staleTime: 0 });
 
   const programStart = settings?.programStartDate ?? PROGRAM_START;
   const today = localTodayISO();
@@ -65,6 +68,8 @@ export default function Dashboard() {
         message={paceNow ? `14-day trend vs ${phase?.name}: ${paceNow.message}` : undefined}
         messageTone={paceNow?.flag}
       />
+
+      {issues.length > 0 && <DataIssuesCard issues={issues} />}
 
       <AlertsCard alerts={alerts} hasLogs={logs.length > 0} />
 
@@ -165,6 +170,29 @@ function PaceBadge({ flag }: { flag: string | null }) {
     red: "bg-destructive/20 text-destructive border-destructive/30",
   };
   return <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs border ${styles[flag] ?? ""}`}>{flag.toUpperCase()}</span>;
+}
+
+const ISSUE_PAGE: Record<DataIssue["kind"], string> = { daily: "/daily-log", set: "/workout-tracker", session: "/workout-tracker", dexa: "/dexa" };
+
+/** Saved entries that look like typos. Shown only when there are any; nothing is changed automatically. */
+function DataIssuesCard({ issues }: { issues: DataIssue[] }) {
+  return (
+    <Card data-testid="card-data-issues">
+      <CardHeader className="pb-3"><CardTitle className="text-base">Entries to check ({issues.length})</CardTitle></CardHeader>
+      <CardContent>
+        <p className="mb-3 text-sm text-muted-foreground">These saved values look like typos and can skew your trend and suggestions. Nothing has been changed. Open the page to correct or delete them.</p>
+        <ul className="divide-y divide-border text-sm">
+          {issues.slice(0, 10).map((i, n) => (
+            <li key={n} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+              <span><span className="font-medium">{i.label}</span> <span className="tabular-nums text-muted-foreground">{i.date}</span> · {i.problem}</span>
+              <Link href={ISSUE_PAGE[i.kind]} className="text-primary hover:underline">Open</Link>
+            </li>
+          ))}
+        </ul>
+        {issues.length > 10 && <p className="mt-2 text-xs text-muted-foreground">And {issues.length - 10} more.</p>}
+      </CardContent>
+    </Card>
+  );
 }
 
 function AlertsCard({ alerts, hasLogs }: { alerts: Alert[]; hasLogs: boolean }) {

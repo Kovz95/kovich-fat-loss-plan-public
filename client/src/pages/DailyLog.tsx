@@ -12,6 +12,7 @@ import type { DailyLog, Settings } from "@shared/schema";
 import { getPhaseForWeek, PROGRAM_START, caffeineCeilingMg } from "@/lib/planData";
 import { formulaTdee, empiricalTdee } from "@/lib/tdeeEstimate";
 import { localTodayISO, programWeek, dayTarget } from "@/lib/progress";
+import { dailyLogProblem } from "@shared/limits";
 import { LogCalendar } from "@/components/LogCalendar";
 
 type DeviceDay = {
@@ -31,9 +32,10 @@ const todayStr = () => localTodayISO();
 const weekFromDate = programWeek;
 
 // Blank → null, but a real 0 stays 0 (e.g. a caffeine-free day).
+// Whole-number fields round a pasted decimal rather than cutting it off.
 function toInt(s: string): number | null {
   if (s.trim() === "") return null;
-  const n = parseInt(s, 10);
+  const n = Math.round(Number(s));
   return Number.isFinite(n) ? n : null;
 }
 function toFloat(s: string): number | null {
@@ -119,31 +121,38 @@ export default function DailyLog() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, existingKey]);
 
+  const buildPayload = () => ({
+    date, week, phase: phase?.name ?? null,
+    morningWeight: toFloat(form.morningWeight),
+    kcal: toInt(form.kcal),
+    proteinG: toInt(form.proteinG),
+    carbG: toInt(form.carbG),
+    fatG: toInt(form.fatG),
+    steps: toInt(form.steps),
+    whoopRecovery: toInt(form.whoopRecovery),
+    whoopStrain: toFloat(form.whoopStrain),
+    ouraSleepScore: toInt(form.ouraSleepScore),
+    sleepHours: toFloat(form.sleepHours),
+    rhr: toInt(form.rhr),
+    hrv: toInt(form.hrv),
+    energy: toInt(form.energy),
+    hunger: toInt(form.hunger),
+    mood: toInt(form.mood),
+    libido: toInt(form.libido),
+    caffeineMg: toInt(form.caffeineMg),
+    rest: form.rest,
+    notes: form.notes || null,
+  });
+  // Shown beside the Save button as you type; blank-entry is only raised on Save.
+  const problem = dailyLogProblem(buildPayload(), todayStr());
+  const isBlank = problem?.startsWith("Enter at least");
+  const trySave = () => {
+    if (problem) toast({ title: "Not saved", description: problem, variant: "destructive" });
+    else save.mutate();
+  };
   const save = useMutation({
     mutationFn: async () => {
-      const payload: any = {
-        date, week, phase: phase?.name ?? null,
-        morningWeight: toFloat(form.morningWeight),
-        kcal: toInt(form.kcal),
-        proteinG: toInt(form.proteinG),
-        carbG: toInt(form.carbG),
-        fatG: toInt(form.fatG),
-        steps: toInt(form.steps),
-        whoopRecovery: toInt(form.whoopRecovery),
-        whoopStrain: toFloat(form.whoopStrain),
-        ouraSleepScore: toInt(form.ouraSleepScore),
-        sleepHours: toFloat(form.sleepHours),
-        rhr: toInt(form.rhr),
-        hrv: toInt(form.hrv),
-        energy: toInt(form.energy),
-        hunger: toInt(form.hunger),
-        mood: toInt(form.mood),
-        libido: toInt(form.libido),
-        caffeineMg: toInt(form.caffeineMg),
-        rest: form.rest,
-        notes: form.notes || null,
-      };
-      const res = await apiRequest("POST", "/api/daily-logs", payload);
+      const res = await apiRequest("POST", "/api/daily-logs", buildPayload());
       return res.json();
     },
     onSuccess: () => {
@@ -255,7 +264,7 @@ export default function DailyLog() {
             <span>Entry</span>
             <div className="flex items-center gap-2">
               <Label htmlFor="input-date" className="text-xs text-muted-foreground">Date</Label>
-              <Input id="input-date" data-testid="input-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="w-40" />
+              <Input id="input-date" data-testid="input-date" type="date" value={date} max={todayStr()} onChange={e => { if (e.target.value) setDate(e.target.value); }} className="w-40" />
             </div>
           </CardTitle>
           {phase && (
@@ -446,7 +455,9 @@ export default function DailyLog() {
 
           <div className="flex items-center justify-between gap-3 pt-2">
             <p className="text-xs text-muted-foreground">
-              {existing ? "Updating existing entry" : "New entry"}
+              {problem && !isBlank
+                ? <span role="alert" data-testid="text-log-problem" className="text-destructive">{problem}</span>
+                : existing ? "Updating existing entry" : "New entry"}
             </p>
             <div className="flex items-center gap-2">
               {existing && (
@@ -462,7 +473,7 @@ export default function DailyLog() {
               )}
               <Button
                 data-testid="button-save"
-                onClick={() => save.mutate()}
+                onClick={trySave}
                 disabled={save.isPending}
               >
                 {save.isPending ? "Saving…" : existing ? "Update entry" : "Save entry"}
