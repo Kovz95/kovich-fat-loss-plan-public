@@ -74,6 +74,7 @@ PR validation workflow (`.github/workflows/pr-validate.yml`) runs `npm ci && npm
 
 ## Features shipped
 - Dashboard: smoothed trend weight + 14-day rate, today's train/rest/refeed target from the empirical plan, live protocol checks (sleep, recovery, RHR/HRV drift, caffeine ceiling, protein/fat/steps floors, endocrine flags, pace off target)
+- Dashboard weight chart (`client/src/components/WeightTrajectory.tsx`, `client/src/lib/trajectory.ts`, drawn with visx): your trend and current pace in color, the plan in gray, on a calendar-date axis, with Now / Cut / Full plan ranges and exact values on hover, tap or arrow keys
 - Daily log: weight, macros, sleep, training, mood, notes; "Fill from plan" uses the empirical (observed-TDEE) target once enough data exists
 - Daily log calendar (`client/src/components/LogCalendar.tsx`, `client/src/lib/logCalendar.ts`): a month view under the entry form in place of the old "last 7 entries" table. A day is ticked once it has both a morning weight and calories; a day with a row but one of those missing (for example a device-only sync) shows as partly logged. Picking a day opens it in the entry form
 - Weekly review: trend lines, adherence, trigger evaluation
