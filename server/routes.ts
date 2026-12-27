@@ -106,6 +106,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
     res.json(storage.upsertWeeklyReview(parsed.data));
   });
+  app.delete("/api/weekly-reviews/:week", (req, res) => {
+    if (!storage.deleteWeeklyReview(Number(req.params.week))) return res.status(404).json({ error: "Not found" });
+    res.json({ deleted: true });
+  });
 
   // Strength
   app.get("/api/strength-logs", (_req, res) => {
@@ -776,13 +780,11 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/workout-templates/:id/apply", (req, res) => {
     const tmpl = storage.getWorkoutTemplateById(parseInt(req.params.id));
     if (!tmpl) return res.status(404).json({ error: "Template not found" });
-    const { date, week, phase } = req.body || {};
-    if (!date) return res.status(400).json({ error: "date required" });
+    const { date } = req.body || {};
+    if (!isRealDate(date)) return res.status(400).json({ error: "date required" });
     const session = storage.createWorkoutSession({
       date,
       dayTemplate: tmpl.dayTemplate ?? "Custom",
-      week: week ?? null,
-      phase: phase ?? null,
       completed: false,
       exerciseIdsJson: tmpl.exerciseIdsJson,        // pin the exercise list to this session
       prescriptionsJson: tmpl.prescriptionsJson ?? null, // carry sets/reps/RPE/weight snapshot for pre-fill

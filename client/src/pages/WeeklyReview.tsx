@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { Trash2 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { DailyLog, WeeklyReview, Settings, SetLog, Exercise, WorkoutSession } from "@shared/schema";
 import { getPhaseForWeek, PROGRAM_START, TARGET } from "@/lib/planData";
 import { computeVolume, type PhaseType, type MuscleVolume } from "@shared/volumeMap";
+import { logStatus } from "@/lib/logCalendar";
 import { evaluatePace, phaseConstForWeek, programWeek, localTodayISO, type PaceFlag } from "@/lib/progress";
 
 function avg(arr: (number | null | undefined)[]): number | null {
@@ -42,6 +44,10 @@ export default function WeeklyReviewPage() {
 
   const weekLogs = useMemo(() => logs.filter(l => l.week === week), [logs, week]);
   const prevWeekLogs = useMemo(() => logs.filter(l => l.week === week - 1), [logs, week]);
+
+  // Count a day the way the Daily Log calendar does: weight and calories both in.
+  const daysLogged = weekLogs.filter(l => logStatus(l) === "logged").length;
+  const daysPartial = weekLogs.length - daysLogged;
 
   const avgWeight = avg(weekLogs.map(l => l.morningWeight));
   const prevAvgWeight = avg(prevWeekLogs.map(l => l.morningWeight));
@@ -121,6 +127,15 @@ export default function WeeklyReviewPage() {
     onError: () => toast({ title: "Save failed", variant: "destructive" }),
   });
 
+  const del = useMutation({
+    mutationFn: async (w: number) => { await apiRequest("DELETE", `/api/weekly-reviews/${w}`); },
+    onSuccess: (_d, w) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/weekly-reviews"] });
+      toast({ title: "Deleted", description: `Week ${w} review.` });
+    },
+    onError: () => toast({ title: "Delete failed", variant: "destructive" }),
+  });
+
   return (
     <div className="space-y-8">
       <header className="space-y-1">
@@ -153,7 +168,7 @@ export default function WeeklyReviewPage() {
           ) : (
             <>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <Stat label="Days logged" value={`${weekLogs.length}/7`} />
+                <Stat label="Days logged" value={`${daysLogged}/7`} />
                 <Stat label="Avg weight" value={avgWeight != null ? `${avgWeight.toFixed(1)} lb` : "—"} />
                 <Stat label="Δ vs prev week" value={actualPace != null ? `${actualPace > 0 ? "+" : actualPace < 0 ? "−" : ""}${Math.abs(actualPace).toFixed(2)} lb` : "—"} />
                 <Stat
@@ -170,6 +185,12 @@ export default function WeeklyReviewPage() {
                 <Stat label="Avg hunger" value={avgHunger != null ? avgHunger.toFixed(1) : "—"} />
                 <Stat label="Target pace" value={`${targetPace > 0 ? "+" : targetPace < 0 ? "−" : ""}${Math.abs(targetPace).toFixed(2)} lb/wk`} />
               </div>
+
+              {daysPartial > 0 && (
+                <p className="text-xs text-muted-foreground" data-testid="text-partial-days">
+                  {daysPartial === 1 ? "1 more day has" : `${daysPartial} more days have`} an entry without a weight or calories, so {daysPartial === 1 ? "it isn't" : "they aren't"} counted.
+                </p>
+              )}
 
               {verdict && (
                 <div className={`p-3 rounded-md border text-sm ${
@@ -275,12 +296,13 @@ export default function WeeklyReviewPage() {
                     <th className="pr-3">Flag</th>
                     <th className="pr-3">kcal</th>
                     <th className="pr-3">Adjust</th>
+                    <th className="w-8"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {reviews.map(r => {
-                    // Recompute Δ and flag from the logs: reviews saved before the
-                    // sign fix stored loss as a positive number.
+                    // Averages, Δ, target and flag are read live from the logs and the plan, so a
+                    // review stays right after a start-date change. Saved figures are the fallback.
                     const wAvg = avg(logs.filter(l => l.week === r.week).map(l => l.morningWeight));
                     const pAvg = avg(logs.filter(l => l.week === r.week - 1).map(l => l.morningWeight));
                     const liveDelta = wAvg != null && pAvg != null ? wAvg - pAvg : null;
@@ -290,12 +312,21 @@ export default function WeeklyReviewPage() {
                     <tr key={r.week} data-testid={`row-review-${r.week}`} className="border-b border-border last:border-0">
                       <td className="py-2 pr-3">{r.week}</td>
                       <td className="pr-3">{r.phase ?? "—"}</td>
-                      <td className="pr-3">{r.avgWeight?.toFixed(1) ?? "—"}</td>
+                      <td className="pr-3">{(wAvg ?? r.avgWeight)?.toFixed(1) ?? "—"}</td>
                       <td className="pr-3">{liveDelta != null ? `${liveDelta > 0 ? "+" : ""}${liveDelta.toFixed(2)}` : "—"}</td>
-                      <td className="pr-3">{r.targetPace?.toFixed(2) ?? "—"}</td>
+                      <td className="pr-3">{(getPhaseForWeek(r.week)?.paceLbWk ?? r.targetPace)?.toFixed(2) ?? "—"}</td>
                       <td className="pr-3"><span className={`uppercase text-xs ${liveFlag === "green" ? "text-primary" : liveFlag === "yellow" ? "text-chart-5" : liveFlag === "red" ? "text-destructive" : "text-muted-foreground"}`}>{liveFlag ?? "—"}</span></td>
                       <td className="pr-3">{r.avgKcal ?? "—"}</td>
                       <td className="pr-3">{r.adjustment ?? "—"}</td>
+                      <td className="text-right">
+                        <Button
+                          type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"
+                          aria-label={`Delete week ${r.week} review`} data-testid={`button-delete-review-${r.week}`} disabled={del.isPending}
+                          onClick={() => { if (window.confirm(`Delete the week ${r.week} review? Your daily logs are kept. This cannot be undone.`)) del.mutate(r.week); }}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </td>
                     </tr>
                     );
                   })}

@@ -217,7 +217,7 @@ Choose the phase to start from and the day it should begin. Every date in the ap
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Exercise library, custom exercises, and saved workout templates are always preserved.
+              Exercise library, custom exercises, and saved workout templates are always preserved. Anything else you keep is renumbered to match the new start date.
             </p>
           </div>
 

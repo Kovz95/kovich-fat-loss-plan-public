@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { PhaseTransition } from "@shared/schema";
 import { DEXA_MILESTONES, BASELINE, FUTURE_MILESTONES, ffmiFromFfm, VERSION } from "@/lib/planData";
-import { localTodayISO } from "@/lib/progress";
+import { localTodayISO, programWeek } from "@/lib/progress";
 import { dexaProblem } from "@shared/limits";
 import { useProgramStart, fmtDay } from "@/hooks/use-program-start";
 import { weekEndDate, addDaysISO } from "@shared/phaseSchedule";
@@ -42,14 +42,15 @@ const EMPTY: FormState = {
 // Build the API payload from a form state. Retention is recomputed from FFM
 // against the ACTUAL logged baseline scan FFM (not the model constant) so a
 // scan matching baseline reads 100%, and create + edit stay consistent.
-function buildPayload(form: FormState, baselineFfm: number) {
+function buildPayload(form: FormState, baselineFfm: number, programStart: string) {
   const ffmLb = parseFloat(form.ffmLb);
   const ffmVal = Number.isFinite(ffmLb) ? ffmLb : null;
   const retention = ffmVal != null && baselineFfm > 0 ? (ffmVal / baselineFfm) * 100 : null;
   const num = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) ? n : null; };
   return {
     date: form.date,
-    week: Math.round(Number(form.week)) || 0,
+    // Left blank, the week comes from the scan date.
+    week: form.week.trim() === "" && form.date ? Math.max(0, programWeek(form.date, programStart)) : Math.round(Number(form.week)) || 0,
     milestone: form.milestone,
     weightLb: num(form.weightLb),
     bodyFatPct: num(form.bodyFatPct),
@@ -109,7 +110,7 @@ export default function Dexa() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/phase-transitions", buildPayload(form, baselineFfm));
+      const res = await apiRequest("POST", "/api/phase-transitions", buildPayload(form, baselineFfm, programStart));
       return res.json();
     },
     onSuccess: () => {
@@ -122,7 +123,7 @@ export default function Dexa() {
 
   const update = useMutation({
     mutationFn: async ({ id }: { id: number }) => {
-      const res = await apiRequest("PATCH", `/api/phase-transitions/${id}`, buildPayload(editForm, baselineFfm));
+      const res = await apiRequest("PATCH", `/api/phase-transitions/${id}`, buildPayload(editForm, baselineFfm, programStart));
       return res.json();
     },
     onSuccess: () => {
@@ -148,7 +149,7 @@ export default function Dexa() {
 
   // Check a form before sending it; says what is wrong instead of saving nonsense.
   const ifValid = (f: FormState, go: () => void) => {
-    const problem = dexaProblem(buildPayload(f, baselineFfm), localTodayISO());
+    const problem = dexaProblem(buildPayload(f, baselineFfm, programStart), localTodayISO());
     if (problem) toast({ title: "Not saved", description: problem, variant: "destructive" });
     else go();
   };
@@ -217,7 +218,7 @@ export default function Dexa() {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Field label="Date" k="date" type="date" form={form} u={u} />
-            <Field label="Week" k="week" type="number" form={form} u={u} />
+            <Field label="Week" k="week" type="number" form={form} u={u} placeholder={form.date ? `${Math.max(0, programWeek(form.date, programStart))} (from the date)` : ""} />
             <Field label="Milestone" k="milestone" type="text" form={form} u={u} placeholder={`${DEXA_MILESTONES[1].label} (Wk ${DEXA_MILESTONES[1].week}), ${DEXA_MILESTONES[3].label} (Wk ${DEXA_MILESTONES[3].week}), etc.`} />
             <Field label="Weight (lb)" k="weightLb" type="number" form={form} u={u} />
             <Field label="Body fat %" k="bodyFatPct" type="number" form={form} u={u} />
