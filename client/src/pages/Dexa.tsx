@@ -15,6 +15,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { PhaseTransition } from "@shared/schema";
 import { DEXA_MILESTONES, BASELINE, FUTURE_MILESTONES, ffmiFromFfm, VERSION } from "@/lib/planData";
 import { localTodayISO } from "@/lib/progress";
+import { dexaProblem } from "@shared/limits";
 import { useProgramStart, fmtDay } from "@/hooks/use-program-start";
 import { weekEndDate, addDaysISO } from "@shared/phaseSchedule";
 import { ComposedChart, Line, Scatter, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from "recharts";
@@ -48,7 +49,7 @@ function buildPayload(form: FormState, baselineFfm: number) {
   const num = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) ? n : null; };
   return {
     date: form.date,
-    week: parseInt(form.week) || 0,
+    week: Math.round(Number(form.week)) || 0,
     milestone: form.milestone,
     weightLb: num(form.weightLb),
     bodyFatPct: num(form.bodyFatPct),
@@ -145,6 +146,13 @@ export default function Dexa() {
     onError: () => toast({ title: "Could not delete DEXA", variant: "destructive" }),
   });
 
+  // Check a form before sending it; says what is wrong instead of saving nonsense.
+  const ifValid = (f: FormState, go: () => void) => {
+    const problem = dexaProblem(buildPayload(f, baselineFfm), localTodayISO());
+    if (problem) toast({ title: "Not saved", description: problem, variant: "destructive" });
+    else go();
+  };
+
   const startEdit = (t: PhaseTransition) => {
     setEditingId(t.id);
     setEditForm(rowToForm(t));
@@ -223,7 +231,7 @@ export default function Dexa() {
             <Textarea data-testid="input-dexa-notes" value={form.notes} onChange={e => u("notes", e.target.value)} rows={2} />
           </div>
           <div className="flex justify-end">
-            <Button data-testid="button-save-dexa" onClick={() => save.mutate()} disabled={save.isPending || !form.milestone}>{save.isPending ? "Saving…" : "Log DEXA"}</Button>
+            <Button data-testid="button-save-dexa" onClick={() => ifValid(form, () => save.mutate())} disabled={save.isPending || !form.milestone}>{save.isPending ? "Saving…" : "Log DEXA"}</Button>
           </div>
         </CardContent>
       </Card>
@@ -258,7 +266,7 @@ export default function Dexa() {
                           <div className="flex items-center justify-end gap-1">
                             <Button size="icon" variant="ghost" className="h-7 w-7" title="Save" data-testid={`button-dexa-save-${t.id}`}
                               disabled={update.isPending || !editForm.milestone}
-                              onClick={() => update.mutate({ id: t.id })}>
+                              onClick={() => ifValid(editForm, () => update.mutate({ id: t.id }))}>
                               <Check className="h-4 w-4 text-primary" />
                             </Button>
                             <Button size="icon" variant="ghost" className="h-7 w-7" title="Cancel" data-testid={`button-dexa-cancel-${t.id}`}

@@ -15,8 +15,12 @@ import { computeVolume, attribute, type PhaseType } from "@shared/volumeMap";
 import { allocateSets } from "@shared/setAllocation";
 import { rewritePhaseNote, setsAsWritten, countsTowardVolume, PLAN_VARIANTS } from "@shared/planVariant";
 import ExcelJS from "exceljs";
+import { dailyLogProblem, dexaProblem, findOutOfRange, isRealDate, rangeProblem } from "@shared/limits";
 
 // ----------------- helpers -----------------
+// Last date the server accepts: tomorrow in UTC, so a phone in a timezone ahead of
+// the server can still log its own today. The forms apply the exact local date.
+const latestDate = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 function csvEscape(v: any): string {
   if (v === null || v === undefined) return "";
   const s = String(v);
@@ -42,6 +46,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/daily-logs", (req, res) => {
     const parsed = insertDailyLogSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const problem = dailyLogProblem(parsed.data, latestDate());
+    if (problem) return res.status(400).json({ message: problem });
     res.json(storage.upsertDailyLog(parsed.data));
   });
   app.delete("/api/daily-logs/:date", (req, res) => {
@@ -51,6 +57,21 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const ok = storage.deleteDailyLog(req.params.date);
     if (!ok) return res.status(404).json({ error: "Not found" });
     res.json({ deleted: true, date: req.params.date });
+  });
+
+  // Saved entries outside today's limits, for the Dashboard's review list. Read-only.
+  app.get("/api/data-check", (_req, res) => {
+    const sessions = storage.getWorkoutSessions();
+    const dateOf = new Map(sessions.map((s) => [s.id, s.date]));
+    const nameOf = new Map(storage.getAllExercisesIncludingArchived().map((e) => [e.id, e.name]));
+    res.json(findOutOfRange({
+      dailyLogs: storage.getDailyLogs(),
+      dexa: storage.getPhaseTransitions(),
+      sessions,
+      sets: storage.getAllSetLogs().map((row) => ({
+        sessionDate: dateOf.get(row.sessionId) ?? "", exerciseName: nameOf.get(row.exerciseId) ?? "Exercise", row,
+      })),
+    }, latestDate()));
   });
 
   // Daily targets (saved rolling §3 intake snapshots)
@@ -103,6 +124,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/phase-transitions", (req, res) => {
     const parsed = insertPhaseTransitionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const problem = dexaProblem(parsed.data, latestDate());
+    if (problem) return res.status(400).json({ message: problem });
     res.json(storage.createPhaseTransition(parsed.data));
   });
   app.patch("/api/phase-transitions/:id", (req, res) => {
@@ -110,6 +133,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!Number.isFinite(id)) return res.status(400).json({ error: "bad id" });
     const parsed = insertPhaseTransitionSchema.partial().safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const problem = dexaProblem(parsed.data, latestDate());
+    if (problem) return res.status(400).json({ message: problem });
     const updated = storage.updatePhaseTransition(id, parsed.data);
     if (!updated) return res.status(404).json({ error: "not found" });
     res.json(updated);
@@ -129,6 +154,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/settings", (req, res) => {
     const parsed = insertSettingsSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    if (!isRealDate(parsed.data.programStartDate)) return res.status(400).json({ message: "The start date is not a real date." });
     res.json(storage.updateSettings(parsed.data));
   });
 
@@ -142,8 +168,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Restart plan — change start date and optionally wipe historical data
   app.post("/api/restart-plan", (req, res) => {
     const { newStartDate, wipe } = req.body ?? {};
-    if (typeof newStartDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(newStartDate)) {
-      return res.status(400).json({ error: "newStartDate must be YYYY-MM-DD" });
+    if (!isRealDate(newStartDate)) {
+      return res.status(400).json({ error: "newStartDate must be a real date, YYYY-MM-DD" });
     }
     try {
       const result = storage.restartPlan({
@@ -668,9 +694,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/workout-sessions", (req, res) => {
     const parsed = insertWorkoutSessionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const problem = isRealDate(parsed.data.date) ? rangeProblem("session", parsed.data) : "Pick a valid date.";
+    if (problem) return res.status(400).json({ message: problem });
     res.json(storage.createWorkoutSession(parsed.data));
   });
   app.patch("/api/workout-sessions/:id", (req, res) => {
+    const problem = "date" in (req.body ?? {}) && !isRealDate(req.body.date) ? "Pick a valid date." : rangeProblem("session", req.body ?? {});
+    if (problem) return res.status(400).json({ message: problem });
     res.json(storage.updateWorkoutSession(parseInt(req.params.id), req.body));
   });
   app.delete("/api/workout-sessions/:id", (req, res) => {
@@ -686,6 +716,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/set-logs", (req, res) => {
     const parsed = insertSetLogSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const problem = rangeProblem("set", parsed.data);
+    if (problem) return res.status(400).json({ message: problem });
     // Validate FK references explicitly so we return a clean 400 instead of a raw SQLite 500.
     // This typically happens when the client posts to a stale sessionId (e.g. session was deleted
     // in another tab) — surface a friendly error so the UI can show a toast and refresh.
@@ -700,6 +732,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
   app.patch("/api/set-logs/:id", (req, res) => {
+    const problem = rangeProblem("set", req.body ?? {});
+    if (problem) return res.status(400).json({ message: problem });
     res.json(storage.updateSetLog(parseInt(req.params.id), req.body));
   });
   app.delete("/api/set-logs/:id", (req, res) => {

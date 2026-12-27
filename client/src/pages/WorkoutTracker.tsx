@@ -12,6 +12,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { ChevronDown, ChevronRight, Trash2, History, Plus, Check, X as XIcon, Library, Search, StickyNote, BookCopy, Save, Wand2, ChevronsDownUp, ChevronsUpDown, Pencil } from "lucide-react";
 import type { Exercise, WorkoutSession, SetLog, Settings, WorkoutTemplate } from "@shared/schema";
 import { getPhaseForWeek, PROGRAM_START } from "@/lib/planData";
+import { rangeProblem } from "@shared/limits";
 import { PLAN_VARIANTS, VARIANT_META, ALL_DAY_KEYS, dayKeysFor, dayFocus, dayLabel, isCoachPlan, normalizeVariant, variantLabel } from "@shared/planVariant";
 import { PhaseBanner } from "@/components/PhaseBanner";
 import { localTodayISO } from "@/lib/progress";
@@ -927,10 +928,13 @@ function SessionDetail({
 
   const updateSessionNotes = useMutation({
     mutationFn: async (patch: Partial<WorkoutSession>) => {
+      const problem = rangeProblem("session", patch);
+      if (problem) throw new Error(problem);
       const res = await apiRequest("PATCH", `/api/workout-sessions/${sessionId}`, patch);
       return res.json();
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [`/api/workout-sessions/${sessionId}`] }),
+    onError: (e: Error) => toast({ title: "Not saved", description: e.message, variant: "destructive" }),
   });
 
   // Snapshot the *current* exercise list (default day-template list or the pinned one)
@@ -1152,7 +1156,7 @@ function SessionDetail({
               data-testid="input-energy"
               type="number" min="1" max="10"
               defaultValue={session.energy ?? ""}
-              onBlur={(e) => updateSessionNotes.mutate({ energy: parseInt(e.target.value) || null })}
+              onBlur={(e) => updateSessionNotes.mutate({ energy: wholeOrNull(e.target.value) })}
             />
           </div>
           <div className="md:col-span-4 space-y-1.5">
@@ -1374,8 +1378,11 @@ function ExerciseBlock({
   const addSet = useMutation({
     mutationFn: async () => {
       const weightLb = draftLb;
-      const reps = parseInt(draftReps) || null;
-      const rpe = parseFloat(draftRpe) || null;
+      const num = (s: string) => (s.trim() === "" ? null : Number(s));
+      const reps = num(draftReps);
+      const rpe = num(draftRpe);
+      const problem = rangeProblem("set", { weightLb, reps, rpe });
+      if (problem) throw new Error(problem);
       const res = await apiRequest("POST", "/api/set-logs", {
         sessionId, exerciseId: exercise.id,
         setNumber: nextSetNumber,
@@ -1399,7 +1406,7 @@ function ExerciseBlock({
       }
       // Keep weight populated for the next set — most sets at same weight
     },
-    onError: (e: any) => toast({ title: "Failed", description: e.message, variant: "destructive" }),
+    onError: (e: any) => toast({ title: "Set not logged", description: e.message, variant: "destructive" }),
   });
 
   const deleteSet = useMutation({
