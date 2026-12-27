@@ -318,11 +318,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   app.get("/api/training-phases", (_req, res) => {
     const phases = withVariantNotes(storage.getTrainingPhases());
-    const active = storage.getActiveTrainingPhase();
-    const activeRewritten = active
-      ? phases.find((p) => p.id === active.id) ?? active
-      : null;
-    res.json({ phases, activePhaseId: activeRewritten?.id ?? null });
+    const { active, scheduled, manual, manualUntil } = storage.getPhaseStatus();
+    res.json({ phases, activePhaseId: active?.id ?? null, scheduledPhaseId: scheduled?.id ?? null, manual, manualUntil });
   });
   app.post("/api/training-phases", (req, res) => {
     const parsed = insertTrainingPhaseSchema.safeParse(req.body);
@@ -343,6 +340,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/training-phases/:id/activate", (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).json({ error: "bad id" });
+    if (!storage.getTrainingPhaseById(id)) return res.status(404).json({ error: "not found" });
     res.json(storage.setActiveTrainingPhase(id));
   });
   app.post("/api/exercises", (req, res) => {
@@ -434,7 +432,8 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json({ ok: true });
   });
   app.get("/api/exercises/:id/suggest", (req, res) => {
-    res.json(storage.suggestNextWeight(parseInt(req.params.id)));
+    const session = parseInt(String(req.query.session ?? ""), 10);
+    res.json(storage.suggestNextWeight(parseInt(req.params.id), Number.isFinite(session) ? session : undefined));
   });
   app.get("/api/exercises/:id/progression", (req, res) => {
     res.json(storage.getExerciseProgression(parseInt(req.params.id)));

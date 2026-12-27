@@ -2,26 +2,26 @@
 // plan re-dates diet phases and training phases from the same table.
 // Must match PHASES in client/src/lib/planData.ts (checked by npm test).
 
-export type ScheduledPhase = { name: string; weekStart: number; weekEnd: number };
+export type ScheduledPhase = { name: string; weekStart: number; weekEnd: number; /** Eaten at a calorie deficit. */ deficit?: true };
 
 export const PHASE_SCHEDULE: ScheduledPhase[] = [
   { name: "M0 discovery", weekStart: 1, weekEnd: 4 },
-  { name: "Cut A", weekStart: 5, weekEnd: 15 },
+  { name: "Cut A", weekStart: 5, weekEnd: 15, deficit: true },
   { name: "Gate 1", weekStart: 16, weekEnd: 17 },
-  { name: "Cut B", weekStart: 18, weekEnd: 26 },
+  { name: "Cut B", weekStart: 18, weekEnd: 26, deficit: true },
   { name: "Gate 2", weekStart: 27, weekEnd: 29 },
-  { name: "Cut C", weekStart: 30, weekEnd: 35 },
+  { name: "Cut C", weekStart: 30, weekEnd: 35, deficit: true },
   { name: "Diet break", weekStart: 36, weekEnd: 37 },
-  { name: "Cut D -> 10%", weekStart: 38, weekEnd: 44 },
+  { name: "Cut D -> 10%", weekStart: 38, weekEnd: 44, deficit: true },
   { name: "Reverse diet", weekStart: 45, weekEnd: 48 },
   { name: "Build 1", weekStart: 49, weekEnd: 74 },
-  { name: "Mini-cut 1", weekStart: 75, weekEnd: 82 },
+  { name: "Mini-cut 1", weekStart: 75, weekEnd: 82, deficit: true },
   { name: "Gate C1", weekStart: 83, weekEnd: 84 },
   { name: "Build 2", weekStart: 85, weekEnd: 108 },
-  { name: "Mini-cut 2", weekStart: 109, weekEnd: 116 },
+  { name: "Mini-cut 2", weekStart: 109, weekEnd: 116, deficit: true },
   { name: "Gate C2", weekStart: 117, weekEnd: 118 },
   { name: "Build 3", weekStart: 119, weekEnd: 144 },
-  { name: "Mini-cut 3", weekStart: 145, weekEnd: 152 },
+  { name: "Mini-cut 3", weekStart: 145, weekEnd: 152, deficit: true },
   { name: "Gate C3", weekStart: 153, weekEnd: 154 },
 ];
 

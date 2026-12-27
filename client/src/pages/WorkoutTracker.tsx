@@ -213,7 +213,7 @@ export default function WorkoutTracker() {
           <div className="text-xs uppercase tracking-wider text-muted-foreground">Track</div>
           <h1 className="text-xl font-semibold tracking-tight">Workout tracker</h1>
           <p className="text-sm text-muted-foreground">
-            Log every set with weight, reps, RPE. Progression is suspended during deficit phases; suggestions advance only in build and maintenance phases.
+            Log every set with weight, reps, RPE. Progression is suspended during deficit phases; suggestions hold your weights in a cut and advance only in build and maintenance phases.
           </p>
         </div>
         <div className="flex flex-col items-start gap-3 md:items-end">
@@ -1283,7 +1283,7 @@ function ExerciseBlock({
       phaseType: string | null;
     } | null;
   }>({
-    queryKey: [`/api/exercises/${exercise.id}/suggest`],
+    queryKey: [`/api/exercises/${exercise.id}/suggest?session=${sessionId}`],
     enabled: expanded,
   });
 
@@ -1396,7 +1396,7 @@ function ExerciseBlock({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/workout-sessions/${sessionId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/suggest`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/suggest?session=${sessionId}`] });
       queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/history`] });
       queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/progression`] });
       setDraftReps(""); setDraftRpe(""); setDraftFailed(false); setDraftWarmup(false); setDraftNote("");
@@ -1413,7 +1413,7 @@ function ExerciseBlock({
     mutationFn: async (id: number) => { await apiRequest("DELETE", `/api/set-logs/${id}`); },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/workout-sessions/${sessionId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/suggest`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/suggest?session=${sessionId}`] });
     },
   });
 

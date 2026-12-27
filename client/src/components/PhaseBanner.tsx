@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ChevronDown, ChevronUp, Activity, Bed, Flame, Coffee, TrendingUp } from "lucide-react";
+import { localTodayISO } from "@/lib/progress";
 import { setsAsWritten } from "@shared/planVariant";
 
 export type TrainingPhase = {
@@ -25,6 +26,10 @@ export type TrainingPhase = {
 type PhaseListResponse = {
   phases: TrainingPhase[];
   activePhaseId: number | null;
+  scheduledPhaseId: number | null;
+  /** The live phase was picked by hand; it lapses on manualUntil. */
+  manual: boolean;
+  manualUntil: string | null;
 };
 
 const PHASE_META: Record<
@@ -75,13 +80,6 @@ function daysBetween(startISO: string, endISOInclusive: string): number {
   return Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
 }
 
-function todayISO(): string {
-  const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    .toISOString()
-    .slice(0, 10);
-}
-
 export function PhaseBanner() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery<PhaseListResponse>({
@@ -101,6 +99,8 @@ export function PhaseBanner() {
       qc.invalidateQueries({ queryKey: ["/api/training-phases"] });
       qc.invalidateQueries({ queryKey: ["/api/volume"] });
       qc.invalidateQueries({ queryKey: ["/api/exercises"] });
+      // Weight suggestions depend on the phase too.
+      qc.invalidateQueries({ predicate: q => String(q.queryKey[0]).includes("/suggest") });
     },
   });
   const [open, setOpen] = useState(false);
@@ -119,7 +119,7 @@ export function PhaseBanner() {
 
   const meta = PHASE_META[active.type];
   const Icon = meta.icon;
-  const today = todayISO();
+  const today = localTodayISO();
   const totalDays = daysBetween(active.startDate, active.endDate);
   // Days elapsed = today − start + 1, clamped to [0, totalDays].
   const elapsed = Math.max(
@@ -217,6 +217,19 @@ export function PhaseBanner() {
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground" data-testid="phase-as-written-note">
                 The coach plan carries its own sets and reps, so this phase&apos;s volume, RPE and rep
                 targets are not applied to it. The phase still drives the diet side.
+              </p>
+            )}
+
+            {data.manual && data.scheduledPhaseId != null && (
+              <p className="mt-2 text-xs text-muted-foreground" data-testid="phase-manual-note">
+                You picked this phase. {data.manualUntil ? `The schedule takes over on ${fmtDate(data.manualUntil)}.` : "It stays until you change it."}{" "}
+                <button
+                  type="button" data-testid="button-phase-schedule" disabled={activate.isPending}
+                  onClick={() => activate.mutate(data.scheduledPhaseId!)}
+                  className="font-medium text-foreground underline underline-offset-2"
+                >
+                  Back to {data.phases.find(p => p.id === data.scheduledPhaseId)?.name}
+                </button>
               </p>
             )}
 

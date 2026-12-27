@@ -231,6 +231,9 @@ export const settings = sqliteTable("settings", {
   // Which exercise plan variant is currently live: "standard" | "recovery".
   // Server-side so the choice syncs across every device.
   activePlanVariant: text("active_plan_variant").default("standard"),
+  // Training phase picked by hand, and the first day it stops applying (shared/activePhase.ts).
+  phaseOverrideId: integer("phase_override_id"),
+  phaseOverrideUntil: text("phase_override_until"),
 });
 
 export const insertSettingsSchema = createInsertSchema(settings).omit({ id: true });
