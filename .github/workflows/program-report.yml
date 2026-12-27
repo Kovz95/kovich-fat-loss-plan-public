@@ -1,0 +1,48 @@
+name: Program report (read-only)
+
+# Run by hand. Prints both training programs (standard + recovery) as they
+# exist in the live database — exercise names, days, sets, reps, muscle groups,
+# main-lift flags — plus the active variant and training phases. Opens the
+# database read-only and changes nothing. No secrets are printed.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Read programs
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} "bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/cut-plan-app
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const db = new Database("data.db", { readonly: true, fileMustExist: true });
+          const settings = db.prepare("SELECT program_start_date, active_plan_variant FROM settings LIMIT 1").get();
+          const exercises = db.prepare(`SELECT id, name, COALESCE(plan_variant,'standard') AS variant, day_template AS day,
+              prescribed_sets AS sets, prescribed_reps_low AS repsLo, prescribed_reps_high AS repsHi,
+              muscle_group AS muscle, equipment, category, is_main_lift AS main, sort_order AS sort, rest_seconds AS rest
+            FROM exercises WHERE archived = 0 ORDER BY variant, sort_order, name`).all();
+          const phases = db.prepare("SELECT id, name, type, start_date, end_date, set_multiplier, rpe_target, is_active FROM training_phases ORDER BY sort_order").all();
+          const logged = db.prepare(`SELECT COALESCE(e.plan_variant,'standard') AS variant, COUNT(DISTINCT s.session_id) AS sessions, COUNT(*) AS sets
+            FROM set_logs s JOIN exercises e ON e.id = s.exercise_id GROUP BY 1`).all();
+          console.log("REPORT_JSON " + JSON.stringify({ settings, exercises, phases, logged }));
+          NODE
+          REMOTE
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -1,0 +1,70 @@
+name: Configure server settings
+
+# Run by hand from the Actions tab. Copies these optional repository secrets
+# into /opt/cut-plan-app/.env on the server and restarts the app. Secrets you
+# haven't set are left alone; values are never printed.
+#
+#   APP_PASSWORD          password for the app's sign-in page
+#   WHOOP_CLIENT_ID       from developer-dashboard.whoop.com
+#   WHOOP_CLIENT_SECRET
+#   OURA_CLIENT_ID        from cloud.ouraring.com/oauth/applications
+#   OURA_CLIENT_SECRET
+#   WITHINGS_CLIENT_ID    from developer.withings.com/dashboard
+#   WITHINGS_CLIENT_SECRET
+
+on:
+  workflow_dispatch:
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Write settings and restart
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          WHOOP_CLIENT_ID: ${{ secrets.WHOOP_CLIENT_ID }}
+          WHOOP_CLIENT_SECRET: ${{ secrets.WHOOP_CLIENT_SECRET }}
+          OURA_CLIENT_ID: ${{ secrets.OURA_CLIENT_ID }}
+          OURA_CLIENT_SECRET: ${{ secrets.OURA_CLIENT_SECRET }}
+          WITHINGS_CLIENT_ID: ${{ secrets.WITHINGS_CLIENT_ID }}
+          WITHINGS_CLIENT_SECRET: ${{ secrets.WITHINGS_CLIENT_SECRET }}
+        run: |
+          # One base64 blob of "KEY:base64(value)" lines for the secrets that are
+          # set, so values with any characters survive the trip and never appear
+          # in the log.
+          lines=""
+          for k in APP_PASSWORD WHOOP_CLIENT_ID WHOOP_CLIENT_SECRET OURA_CLIENT_ID OURA_CLIENT_SECRET WITHINGS_CLIENT_ID WITHINGS_CLIENT_SECRET; do
+            v="${!k}"
+            if [ -n "$v" ]; then lines+="$k:$(printf '%s' "$v" | base64 -w0)"$'\n'; echo "will set $k"; fi
+          done
+          if [ -z "$lines" ]; then echo "No secrets set — nothing to do."; exit 0; fi
+          PAYLOAD="$(printf '%s' "$lines" | base64 -w0)"
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} \
+            "PAYLOAD='$PAYLOAD' bash -s" <<'REMOTE'
+          set -euo pipefail
+          ENV_FILE=/opt/cut-plan-app/.env
+          touch "$ENV_FILE"; chmod 600 "$ENV_FILE"
+          printf '%s' "$PAYLOAD" | base64 -d | while IFS=":" read -r key b64; do
+            [ -z "$key" ] && continue
+            val="$(printf '%s' "$b64" | base64 -d)"
+            { grep -vE "^${key}=" "$ENV_FILE" || true; printf '%s=%s\n' "$key" "$val"; } > "$ENV_FILE.tmp"
+            mv "$ENV_FILE.tmp" "$ENV_FILE"; chmod 600 "$ENV_FILE"
+            echo "set $key"
+          done
+          cd /opt/cut-plan-app && pm2 restart cut-plan-app --update-env >/dev/null && echo "restarted"
+          REMOTE
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -1,0 +1,217 @@
+name: Deploy to Vultr
+
+on:
+  push:
+    branches: [main]
+    # Skip deploys for docs-only changes
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+      - '.github/**'
+  workflow_dispatch:
+    inputs:
+      skip_health_check:
+        description: 'Skip post-deploy health check (emergency only)'
+        type: boolean
+        default: false
+
+# Prevent concurrent deploys — newer push cancels in-flight deploy
+concurrency:
+  group: deploy-vultr
+  cancel-in-progress: false  # finish current deploy before starting next
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Build (client + server)
+        run: npm run build
+
+      - name: Verify build outputs
+        run: |
+          test -f dist/index.cjs || (echo "FATAL: dist/index.cjs missing" && exit 1)
+          test -d dist/public || (echo "FATAL: dist/public missing" && exit 1)
+          test -f dist/public/index.html || (echo "FATAL: dist/public/index.html missing" && exit 1)
+          echo "Build size:"
+          ls -lh dist/index.cjs
+          du -sh dist/public
+
+      - name: Package deploy artifact
+        run: |
+          tar czf deploy.tar.gz dist package.json package-lock.json
+          ls -lh deploy.tar.gz
+
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Upload artifact to Vultr
+        run: |
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            deploy.tar.gz \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }}:/tmp/deploy.tar.gz
+
+      - name: Deploy on server (atomic swap + restart)
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} \
+            "bash -s" <<'REMOTE_SCRIPT'
+          set -euo pipefail
+
+          APP_DIR=/opt/cut-plan-app
+          TS=$(date +%Y%m%d_%H%M%S)
+          SHA="${{ github.sha }}"
+          SHORT_SHA="${SHA:0:7}"
+
+          echo "=== Deploy started: ${TS} commit=${SHORT_SHA} ==="
+
+          # Extract new artifact to staging dir
+          STAGE=/tmp/deploy_stage_${TS}
+          rm -rf "$STAGE" && mkdir -p "$STAGE"
+          tar xzf /tmp/deploy.tar.gz -C "$STAGE"
+
+          # Validate staged files
+          test -f "$STAGE/dist/index.cjs" || (echo "FATAL: missing index.cjs" && exit 1)
+          test -d "$STAGE/dist/public" || (echo "FATAL: missing dist/public" && exit 1)
+          test -f "$STAGE/package.json" || (echo "FATAL: missing package.json" && exit 1)
+
+          # Snapshot the live database before touching anything (keep last 10).
+          # The app also takes daily backups into $APP_DIR/backups.
+          mkdir -p "$APP_DIR/backups/predeploy"
+          if [ -f "$APP_DIR/data.db" ]; then
+            if command -v sqlite3 >/dev/null 2>&1; then
+              sqlite3 "$APP_DIR/data.db" ".backup '$APP_DIR/backups/predeploy/data-${TS}.db'"
+            else
+              # No sqlite3 CLI: use better-sqlite3 from the app's own node_modules.
+              (cd "$APP_DIR" && node -e "require('better-sqlite3')('data.db',{readonly:true}).backup(process.argv[1]).then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)})" "$APP_DIR/backups/predeploy/data-${TS}.db")
+            fi
+            ls -t "$APP_DIR/backups/predeploy/"data-*.db 2>/dev/null | tail -n +11 | xargs -r rm -f
+            echo "DB snapshot: backups/predeploy/data-${TS}.db"
+          fi
+
+          # Backup current deployment (keep last 5)
+          cp "$APP_DIR/dist/index.cjs" "$APP_DIR/dist/index.cjs.bak.gha.${TS}"
+          cp -r "$APP_DIR/dist/public" "$APP_DIR/dist/public.bak.gha.${TS}"
+          cp "$APP_DIR/package.json" "$APP_DIR/package.json.bak.gha.${TS}"
+
+          # Rotate old backups — keep last 5 of each
+          ls -t "$APP_DIR/dist/"index.cjs.bak.gha.* 2>/dev/null | tail -n +6 | xargs -r rm -f
+          ls -dt "$APP_DIR/dist/"public.bak.gha.* 2>/dev/null | tail -n +6 | xargs -r rm -rf
+          ls -t "$APP_DIR/"package.json.bak.gha.* 2>/dev/null | tail -n +6 | xargs -r rm -f
+
+          # Atomic swap (preserves data.db — never touched)
+          cp "$STAGE/dist/index.cjs" "$APP_DIR/dist/index.cjs.new"
+          mv "$APP_DIR/dist/index.cjs.new" "$APP_DIR/dist/index.cjs"
+
+          rm -rf "$APP_DIR/dist/public.new"
+          cp -r "$STAGE/dist/public" "$APP_DIR/dist/public.new"
+          rm -rf "$APP_DIR/dist/public"
+          mv "$APP_DIR/dist/public.new" "$APP_DIR/dist/public"
+
+          cp "$STAGE/package.json" "$APP_DIR/package.json"
+          cp "$STAGE/package-lock.json" "$APP_DIR/package-lock.json"
+
+          # Install prod deps if package-lock changed
+          cd "$APP_DIR"
+          if ! diff -q "$APP_DIR/package-lock.json" "$APP_DIR/package-lock.json.deployed" >/dev/null 2>&1; then
+            echo "package-lock.json changed — running npm ci --omit=dev"
+            npm ci --omit=dev 2>&1 | tail -10
+            cp "$APP_DIR/package-lock.json" "$APP_DIR/package-lock.json.deployed"
+          else
+            echo "package-lock.json unchanged — skipping npm install"
+          fi
+
+          # Restart app
+          pm2 restart cut-plan-app
+          sleep 4
+
+          # Record commit hash in app state
+          echo "$SHA" > "$APP_DIR/DEPLOYED_SHA"
+          echo "$TS" > "$APP_DIR/DEPLOYED_AT"
+
+          # Cleanup
+          rm -rf "$STAGE" /tmp/deploy.tar.gz
+
+          echo "=== Deploy complete: commit=${SHORT_SHA} ==="
+          REMOTE_SCRIPT
+
+      - name: Health check
+        if: github.event.inputs.skip_health_check != 'true'
+        run: |
+          # Checked on the server itself (localhost), so it works whether the app
+          # is reached over plain :8092 or behind the HTTPS proxy.
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} "bash -s" <<'CHECK'
+          PORT="$(grep -E '^PORT=' /opt/cut-plan-app/.env 2>/dev/null | cut -d= -f2)"; PORT="${PORT:-8092}"
+          for i in 1 2 3 4 5; do
+            HTTP=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${PORT}/api/health" || echo "000")
+            if [ "$HTTP" = "200" ]; then echo "✓ Health check passed (HTTP $HTTP) on attempt $i"; exit 0; fi
+            echo "Attempt $i: HTTP $HTTP — retrying in 3s..."
+            sleep 3
+          done
+          echo "✗ Health check FAILED after 5 attempts"
+          exit 1
+          CHECK
+
+      - name: Auto-rollback on health-check failure
+        if: failure() && github.event.inputs.skip_health_check != 'true'
+        run: |
+          echo "Health check failed — attempting auto-rollback to most recent backup"
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} \
+            "bash -s" <<'ROLLBACK_SCRIPT'
+          set -euo pipefail
+          APP_DIR=/opt/cut-plan-app
+          LATEST_BAK=$(ls -t "$APP_DIR/dist/"index.cjs.bak.gha.* 2>/dev/null | sed -n '2p')
+          if [ -z "$LATEST_BAK" ]; then
+            echo "No previous gha backup found — manual intervention required"
+            exit 1
+          fi
+          echo "Rolling back to: $LATEST_BAK"
+          cp "$LATEST_BAK" "$APP_DIR/dist/index.cjs"
+
+          LATEST_PUB=$(ls -dt "$APP_DIR/dist/"public.bak.gha.* 2>/dev/null | sed -n '2p')
+          if [ -n "$LATEST_PUB" ]; then
+            rm -rf "$APP_DIR/dist/public"
+            cp -r "$LATEST_PUB" "$APP_DIR/dist/public"
+          fi
+          pm2 restart cut-plan-app
+          sleep 3
+          echo "Rollback complete. Verify manually."
+          ROLLBACK_SCRIPT
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
+
+      - name: Deploy summary
+        if: always()
+        run: |
+          echo "## Deploy Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Triggered by**: ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **App URL**: http://${{ secrets.VULTR_HOST }}:8092/" >> $GITHUB_STEP_SUMMARY

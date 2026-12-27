@@ -1,0 +1,88 @@
+name: Apply DB migration
+
+# Run by hand. Applies one SQL file from server/migrations/ to the live data.db:
+#   1. snapshots data.db to /opt/cut-plan-app/backups/premigration/
+#   2. runs every statement in ONE transaction
+#   3. every UPDATE must change exactly one row
+#   4. every "-- EXPECT <value>: <SELECT ...>" line must return <value>
+# Any failure rolls the whole file back; nothing is left half-applied.
+
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: 'Migration file in server/migrations/ (e.g. exercise_rebalance_v32.sql)'
+        type: string
+        required: true
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check file
+        run: |
+          F="server/migrations/${{ github.event.inputs.file }}"
+          case "${{ github.event.inputs.file }}" in */*|*..*) echo "Plain file name only"; exit 1;; esac
+          test -f "$F" || { echo "No such migration: $F"; exit 1; }
+          echo "Applying $F"; grep -vE '^\s*--|^\s*$' "$F" | head -40
+
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Upload and apply
+        run: |
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            "server/migrations/${{ github.event.inputs.file }}" \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }}:/tmp/migration.sql
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} "bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/cut-plan-app
+          node - /tmp/migration.sql <<'NODE'
+          const fs = require("fs");
+          const Database = require("better-sqlite3");
+          const sql = fs.readFileSync(process.argv[2], "utf8");
+          const expects = [...sql.matchAll(/^--\s*EXPECT\s+(\S+):\s*(SELECT[^\n]+)$/gim)].map(m => ({ want: m[1], q: m[2].trim().replace(/;$/, "") }));
+          const stmts = sql.split("\n").filter(l => !/^\s*--/.test(l)).join("\n")
+            .split(/;\s*(?:\n|$)/).map(s => s.trim()).filter(Boolean);
+          const db = new Database("data.db");
+          db.pragma("busy_timeout = 5000");
+          (async () => {
+            fs.mkdirSync("backups/premigration", { recursive: true });
+            const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
+            const bak = `backups/premigration/data-${stamp}.db`;
+            await db.backup(bak);
+            console.log("Backup:", bak);
+            const before = expects.map(e => `${e.q} -> ${Object.values(db.prepare(e.q).get())[0]}`);
+            before.forEach(b => console.log("Before:", b));
+            const run = db.transaction(() => {
+              for (const s of stmts) {
+                const r = db.prepare(s).run();
+                if (/^update\b/i.test(s) && r.changes !== 1) throw new Error(`Expected 1 row, got ${r.changes}: ${s.slice(0, 160)}`);
+                console.log(`ok (${r.changes}): ${s.slice(0, 110)}`);
+              }
+              for (const e of expects) {
+                const got = String(Object.values(db.prepare(e.q).get())[0]);
+                if (got !== e.want) throw new Error(`EXPECT ${e.want} but got ${got}: ${e.q}`);
+                console.log(`EXPECT ${e.want}: ok`);
+              }
+            });
+            try { run(); console.log("=== Migration applied ==="); }
+            catch (err) { console.error("ROLLED BACK —", err.message); process.exit(1); }
+          })();
+          NODE
+          rm -f /tmp/migration.sql
+          REMOTE
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

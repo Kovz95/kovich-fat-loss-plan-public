@@ -1,0 +1,1685 @@
+[
+  {
+    "id": "m0-train",
+    "phase": "M0 discovery",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 3040,
+    "targetKcal": 3040,
+    "protein": 170,
+    "targetProtein": 170,
+    "carb": 410,
+    "targetCarb": 410,
+    "fat": 80,
+    "targetFat": 80,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 100 g (dry); Whey isolate 1 scoop (30 g); Blueberries 80 g; Natural peanut butter 3 tbsp",
+        "p": 49,
+        "c": 88,
+        "f": 31
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 2.75 oz (cooked); Jasmine rice 2 cup (cooked); Pineapple 90 g; Spinach 2 cups (raw)",
+        "p": 32,
+        "c": 104,
+        "f": 7
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 60 g; Natural peanut butter 2.5 tbsp",
+        "p": 22,
+        "c": 19,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 4.25 oz (cooked); Jasmine rice 2.5 cup (cooked); Grapefruit 1 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 53,
+        "c": 147,
+        "f": 21
+      }
+    ]
+  },
+  {
+    "id": "cut-a-train",
+    "phase": "Cut A",
+    "type": "train",
+    "freq": "5×/wk",
+    "kcal": 2375,
+    "targetKcal": 2375,
+    "protein": 195,
+    "targetProtein": 195,
+    "carb": 220,
+    "targetCarb": 220,
+    "fat": 80,
+    "targetFat": 80,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 35 g (dry); Whey isolate 1 scoop (30 g); Blueberries 60 g; Natural peanut butter 3 tbsp",
+        "p": 41,
+        "c": 42,
+        "f": 27
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5.5 oz (cooked); Jasmine rice 0.5 cup (cooked); Pineapple 100 g; Spinach 2 cups (raw)",
+        "p": 48,
+        "c": 38,
+        "f": 12
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 30 g; Natural peanut butter 2 tbsp",
+        "p": 20,
+        "c": 13,
+        "f": 16
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 7.5 oz (cooked); Jasmine rice 2.25 cup (cooked); Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1 tbsp",
+        "p": 74,
+        "c": 113,
+        "f": 26
+      }
+    ]
+  },
+  {
+    "id": "cut-a-rest",
+    "phase": "Cut A",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 1915,
+    "targetKcal": 1915,
+    "protein": 195,
+    "targetProtein": 195,
+    "carb": 105,
+    "targetCarb": 105,
+    "fat": 80,
+    "targetFat": 80,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 35 g (dry); Whey isolate 1 scoop (30 g); Blueberries 60 g; Natural peanut butter 3 tbsp",
+        "p": 41,
+        "c": 42,
+        "f": 27
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g)",
+        "p": 12,
+        "c": 2,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 6.5 oz (cooked); Spinach 2 cups (raw)",
+        "p": 52,
+        "c": 2,
+        "f": 14
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 2 tbsp",
+        "p": 20,
+        "c": 8,
+        "f": 16
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 8 oz (cooked); Jasmine rice 0.75 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 69,
+        "c": 53,
+        "f": 25
+      }
+    ]
+  },
+  {
+    "id": "gate-1-train",
+    "phase": "Gate 1",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 2855,
+    "targetKcal": 2855,
+    "protein": 165,
+    "targetProtein": 165,
+    "carb": 380,
+    "targetCarb": 380,
+    "fat": 75,
+    "targetFat": 75,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 25 g (dry); Whey isolate 1 scoop (30 g); Blueberries 70 g; Natural peanut butter 2.75 tbsp",
+        "p": 38,
+        "c": 36,
+        "f": 24
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.5 medium",
+        "p": 14,
+        "c": 43,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3.5 oz (cooked); Jasmine rice 2.75 cup (cooked); Pineapple 30 g; Spinach 2 cups (raw)",
+        "p": 41,
+        "c": 130,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 30 g; Natural peanut butter 2.5 tbsp",
+        "p": 21,
+        "c": 14,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 4.5 oz (cooked); Jasmine rice 3 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1 tbsp",
+        "p": 54,
+        "c": 160,
+        "f": 19
+      }
+    ]
+  },
+  {
+    "id": "cut-b-train",
+    "phase": "Cut B",
+    "type": "train",
+    "freq": "5×/wk",
+    "kcal": 2260,
+    "targetKcal": 2260,
+    "protein": 195,
+    "targetProtein": 195,
+    "carb": 200,
+    "targetCarb": 200,
+    "fat": 75,
+    "targetFat": 75,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 25 g (dry); Whey isolate 1 scoop (30 g); Blueberries 70 g; Natural peanut butter 2.25 tbsp",
+        "p": 37,
+        "c": 34,
+        "f": 20
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.5 medium",
+        "p": 14,
+        "c": 43,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 4.25 oz (cooked); Pineapple 30 g; Spinach 2 cups (raw)",
+        "p": 35,
+        "c": 6,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 10 g; Natural peanut butter 2.25 tbsp",
+        "p": 20,
+        "c": 11,
+        "f": 18
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 9.5 oz (cooked); Jasmine rice 1.75 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 0.75 tbsp",
+        "p": 89,
+        "c": 106,
+        "f": 28
+      }
+    ]
+  },
+  {
+    "id": "cut-b-rest",
+    "phase": "Cut B",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 1855,
+    "targetKcal": 1855,
+    "protein": 195,
+    "targetProtein": 195,
+    "carb": 100,
+    "targetCarb": 100,
+    "fat": 75,
+    "targetFat": 75,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 45 g (dry); Whey isolate 1.5 scoop (45 g); Blueberries 50 g; Natural peanut butter 2 tbsp",
+        "p": 52,
+        "c": 45,
+        "f": 21
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 4.25 oz (cooked); Spinach 2 cups (raw)",
+        "p": 35,
+        "c": 2,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 2.25 tbsp",
+        "p": 20,
+        "c": 9,
+        "f": 18
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 9 oz (cooked); Grapefruit 0.5 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 76,
+        "c": 28,
+        "f": 27
+      }
+    ]
+  },
+  {
+    "id": "gate-2-train",
+    "phase": "Gate 2",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 2725,
+    "targetKcal": 2725,
+    "protein": 165,
+    "targetProtein": 165,
+    "carb": 360,
+    "targetCarb": 360,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 20 g (dry); Whey isolate 1 scoop (30 g); Blueberries 40 g; Natural peanut butter 3 tbsp",
+        "p": 38,
+        "c": 29,
+        "f": 26
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.25 medium",
+        "p": 14,
+        "c": 36,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3.5 oz (cooked); Jasmine rice 2.5 cup (cooked); Pineapple 90 g; Spinach 2 cups (raw)",
+        "p": 40,
+        "c": 126,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 60 g; Natural peanut butter 2 tbsp",
+        "p": 20,
+        "c": 18,
+        "f": 16
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 4.5 oz (cooked); Jasmine rice 2.75 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1 tbsp",
+        "p": 53,
+        "c": 149,
+        "f": 19
+      }
+    ]
+  },
+  {
+    "id": "cut-c-train",
+    "phase": "Cut C",
+    "type": "train",
+    "freq": "4×/wk",
+    "kcal": 2225,
+    "targetKcal": 2225,
+    "protein": 190,
+    "targetProtein": 190,
+    "carb": 210,
+    "targetCarb": 210,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 55 g (dry); Whey isolate 1 scoop (30 g); Blueberries 70 g; Natural peanut butter 2 tbsp",
+        "p": 40,
+        "c": 53,
+        "f": 20
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 6.25 oz (cooked); Jasmine rice 0.25 cup (cooked); Pineapple 110 g; Spinach 2 cups (raw)",
+        "p": 53,
+        "c": 28,
+        "f": 14
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 30 g; Natural peanut butter 1.5 tbsp",
+        "p": 18,
+        "c": 12,
+        "f": 12
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 6.75 oz (cooked); Jasmine rice 2 cup (cooked); Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1 tbsp",
+        "p": 67,
+        "c": 102,
+        "f": 24
+      }
+    ]
+  },
+  {
+    "id": "cut-c-refeed",
+    "phase": "Cut C",
+    "type": "refeed",
+    "freq": "1×/wk",
+    "kcal": 2545,
+    "targetKcal": 2545,
+    "protein": 190,
+    "targetProtein": 190,
+    "carb": 290,
+    "targetCarb": 290,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 45 g (dry); Whey isolate 1 scoop (30 g); Blueberries 50 g; Natural peanut butter 2.75 tbsp",
+        "p": 41,
+        "c": 46,
+        "f": 25
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5.5 oz (cooked); Jasmine rice 1.5 cup (cooked); Pineapple 80 g; Spinach 2 cups (raw)",
+        "p": 52,
+        "c": 80,
+        "f": 13
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 50 g; Natural peanut butter 1.25 tbsp",
+        "p": 17,
+        "c": 14,
+        "f": 10
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 6.75 oz (cooked); Jasmine rice 1.5 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.75 tbsp",
+        "p": 65,
+        "c": 92,
+        "f": 22
+      }
+    ]
+  },
+  {
+    "id": "cut-c-rest",
+    "phase": "Cut C",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 1815,
+    "targetKcal": 1815,
+    "protein": 190,
+    "targetProtein": 190,
+    "carb": 105,
+    "targetCarb": 105,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 35 g (dry); Whey isolate 1 scoop (30 g); Blueberries 30 g; Natural peanut butter 2.5 tbsp",
+        "p": 39,
+        "c": 36,
+        "f": 23
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 7 oz (cooked); Jasmine rice 0.5 cup (cooked); Spinach 2 cups (raw)",
+        "p": 59,
+        "c": 24,
+        "f": 15
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 1.25 tbsp",
+        "p": 17,
+        "c": 6,
+        "f": 10
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 8 oz (cooked); Jasmine rice 0.25 cup (cooked); Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.75 tbsp",
+        "p": 65,
+        "c": 22,
+        "f": 21
+      }
+    ]
+  },
+  {
+    "id": "diet-break-train",
+    "phase": "Diet break",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 2675,
+    "targetKcal": 2675,
+    "protein": 165,
+    "targetProtein": 165,
+    "carb": 345,
+    "targetCarb": 345,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 25 g (dry); Whey isolate 1 scoop (30 g); Blueberries 60 g; Natural peanut butter 2.5 tbsp",
+        "p": 37,
+        "c": 34,
+        "f": 22
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3.75 oz (cooked); Jasmine rice 2 cup (cooked); Pineapple 10 g; Spinach 2 cups (raw)",
+        "p": 38,
+        "c": 93,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 10 g; Natural peanut butter 2 tbsp",
+        "p": 20,
+        "c": 10,
+        "f": 16
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 5 oz (cooked); Jasmine rice 2.75 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 58,
+        "c": 150,
+        "f": 22
+      }
+    ]
+  },
+  {
+    "id": "cut-d-train",
+    "phase": "Cut D -> 10%",
+    "type": "train",
+    "freq": "4×/wk",
+    "kcal": 2245,
+    "targetKcal": 2245,
+    "protein": 210,
+    "targetProtein": 210,
+    "carb": 195,
+    "targetCarb": 195,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 50 g (dry); Whey isolate 1 scoop (30 g); Blueberries 30 g; Natural peanut butter 2.75 tbsp",
+        "p": 42,
+        "c": 46,
+        "f": 25
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 7 oz (cooked); Jasmine rice 1 cup (cooked); Pineapple 90 g; Spinach 2 cups (raw)",
+        "p": 61,
+        "c": 59,
+        "f": 16
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 50 g; Natural peanut butter 1 tbsp",
+        "p": 16,
+        "c": 13,
+        "f": 8
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 8.75 oz (cooked); Jasmine rice 1 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.25 tbsp",
+        "p": 76,
+        "c": 61,
+        "f": 22
+      }
+    ]
+  },
+  {
+    "id": "cut-d-refeed",
+    "phase": "Cut D -> 10%",
+    "type": "refeed",
+    "freq": "1×/wk",
+    "kcal": 2565,
+    "targetKcal": 2565,
+    "protein": 210,
+    "targetProtein": 210,
+    "carb": 275,
+    "targetCarb": 275,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 65 g (dry); Whey isolate 1 scoop (30 g); Blueberries 40 g; Natural peanut butter 1.5 tbsp",
+        "p": 39,
+        "c": 54,
+        "f": 17
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 1 cup (150 g); Banana 1 medium",
+        "p": 26,
+        "c": 32,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 6.25 oz (cooked); Jasmine rice 1.5 cup (cooked); Pineapple 70 g; Spinach 2 cups (raw)",
+        "p": 58,
+        "c": 79,
+        "f": 14
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 1 cup (150 g); Whey isolate 0.5 scoop (15 g); Blueberries 10 g; Natural peanut butter 2.5 tbsp",
+        "p": 46,
+        "c": 14,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 3.5 oz (cooked); Jasmine rice 1.75 cup (cooked); Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 44,
+        "c": 100,
+        "f": 19
+      }
+    ]
+  },
+  {
+    "id": "cut-d-rest",
+    "phase": "Cut D -> 10%",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 1805,
+    "targetKcal": 1805,
+    "protein": 210,
+    "targetProtein": 210,
+    "carb": 85,
+    "targetCarb": 85,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 30 g (dry); Whey isolate 1 scoop (30 g); Blueberries 40 g; Natural peanut butter 2.25 tbsp",
+        "p": 37,
+        "c": 34,
+        "f": 20
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 1 cup (150 g)",
+        "p": 25,
+        "c": 5,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5 oz (cooked); Jasmine rice 0.25 cup (cooked); Spinach 2 cups (raw)",
+        "p": 42,
+        "c": 13,
+        "f": 11
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 1.5 cup (225 g); Whey isolate 1 scoop (30 g); Natural peanut butter 2.5 tbsp",
+        "p": 71,
+        "c": 16,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 4 oz (cooked); Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1.5 tbsp",
+        "p": 37,
+        "c": 14,
+        "f": 20
+      }
+    ]
+  },
+  {
+    "id": "reverse-train",
+    "phase": "Reverse diet",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 2640,
+    "targetKcal": 2640,
+    "protein": 165,
+    "targetProtein": 165,
+    "carb": 350,
+    "targetCarb": 350,
+    "fat": 65,
+    "targetFat": 65,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 55 g (dry); Whey isolate 1 scoop (30 g); Blueberries 30 g; Natural peanut butter 1.5 tbsp",
+        "p": 38,
+        "c": 46,
+        "f": 16
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5 oz (cooked); Jasmine rice 2.25 cup (cooked); Pineapple 50 g; Spinach 2 cups (raw)",
+        "p": 50,
+        "c": 110,
+        "f": 12
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 2.25 tbsp",
+        "p": 20,
+        "c": 9,
+        "f": 18
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 3.5 oz (cooked); Jasmine rice 2.5 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 45,
+        "c": 132,
+        "f": 19
+      }
+    ]
+  },
+  {
+    "id": "build-1-train",
+    "phase": "Build 1",
+    "type": "train",
+    "freq": "5×/wk",
+    "kcal": 3250,
+    "targetKcal": 3250,
+    "protein": 170,
+    "targetProtein": 170,
+    "carb": 485,
+    "targetCarb": 485,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 95 g (dry); Whey isolate 1 scoop (30 g); Blueberries 60 g; Natural peanut butter 2.25 tbsp",
+        "p": 46,
+        "c": 79,
+        "f": 25
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3 oz (cooked); Jasmine rice 3 cup (cooked); Pineapple 120 g; Spinach 2 cups (raw)",
+        "p": 37,
+        "c": 153,
+        "f": 8
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 70 g; Natural peanut butter 2 tbsp",
+        "p": 20,
+        "c": 19,
+        "f": 16
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 4.25 oz (cooked); Jasmine rice 3.25 cup (cooked); Grapefruit 1 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 56,
+        "c": 181,
+        "f": 21
+      }
+    ]
+  },
+  {
+    "id": "build-1-rest",
+    "phase": "Build 1",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 2725,
+    "targetKcal": 2725,
+    "protein": 170,
+    "targetProtein": 170,
+    "carb": 355,
+    "targetCarb": 355,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 55 g (dry); Whey isolate 1 scoop (30 g); Blueberries 30 g; Natural peanut butter 1.75 tbsp",
+        "p": 39,
+        "c": 47,
+        "f": 18
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5.5 oz (cooked); Jasmine rice 2.25 cup (cooked); Spinach 2 cups (raw)",
+        "p": 55,
+        "c": 103,
+        "f": 13
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 2.5 tbsp",
+        "p": 21,
+        "c": 10,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 3 oz (cooked); Jasmine rice 2.5 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.5 tbsp",
+        "p": 43,
+        "c": 142,
+        "f": 19
+      }
+    ]
+  },
+  {
+    "id": "minicut-1-train",
+    "phase": "Mini-cut 1",
+    "type": "train",
+    "freq": "4×/wk",
+    "kcal": 2445,
+    "targetKcal": 2445,
+    "protein": 220,
+    "targetProtein": 220,
+    "carb": 235,
+    "targetCarb": 235,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 65 g (dry); Whey isolate 1 scoop (30 g); Blueberries 60 g; Natural peanut butter 1.5 tbsp",
+        "p": 39,
+        "c": 58,
+        "f": 17
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5.5 oz (cooked); Jasmine rice 0.25 cup (cooked); Pineapple 20 g; Spinach 2 cups (raw)",
+        "p": 47,
+        "c": 16,
+        "f": 12
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 10 g; Natural peanut butter 1.5 tbsp",
+        "p": 18,
+        "c": 8,
+        "f": 12
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 11.5 oz (cooked); Jasmine rice 2.75 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.25 tbsp",
+        "p": 105,
+        "c": 140,
+        "f": 29
+      }
+    ]
+  },
+  {
+    "id": "minicut-1-refeed",
+    "phase": "Mini-cut 1",
+    "type": "refeed",
+    "freq": "1×/wk",
+    "kcal": 2765,
+    "targetKcal": 2765,
+    "protein": 220,
+    "targetProtein": 220,
+    "carb": 300,
+    "targetCarb": 300,
+    "fat": 75,
+    "targetFat": 75,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 80 g (dry); Whey isolate 1 scoop (30 g); Blueberries 40 g; Natural peanut butter 2 tbsp",
+        "p": 43,
+        "c": 66,
+        "f": 22
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1 medium",
+        "p": 14,
+        "c": 30,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5 oz (cooked); Jasmine rice 0.75 cup (cooked); Pineapple 10 g; Spinach 2 cups (raw)",
+        "p": 44,
+        "c": 37,
+        "f": 11
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 20 g; Natural peanut butter 1.75 tbsp",
+        "p": 19,
+        "c": 11,
+        "f": 14
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 10.5 oz (cooked); Jasmine rice 3 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.75 tbsp",
+        "p": 101,
+        "c": 159,
+        "f": 31
+      }
+    ]
+  },
+  {
+    "id": "minicut-1-rest",
+    "phase": "Mini-cut 1",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 2005,
+    "targetKcal": 2005,
+    "protein": 220,
+    "targetProtein": 220,
+    "carb": 125,
+    "targetCarb": 125,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 55 g (dry); Whey isolate 1.5 scoop (45 g); Blueberries 70 g; Natural peanut butter 1.75 tbsp",
+        "p": 52,
+        "c": 55,
+        "f": 20
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g)",
+        "p": 12,
+        "c": 2,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 4.75 oz (cooked); Spinach 2 cups (raw)",
+        "p": 40,
+        "c": 2,
+        "f": 10
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 1 cup (150 g); Whey isolate 0.5 scoop (15 g); Natural peanut butter 1.5 tbsp",
+        "p": 43,
+        "c": 10,
+        "f": 12
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 8.75 oz (cooked); Jasmine rice 1 cup (cooked); Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 75,
+        "c": 58,
+        "f": 27
+      }
+    ]
+  },
+  {
+    "id": "gate-c1-train",
+    "phase": "Gate C1",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 2800,
+    "targetKcal": 2800,
+    "protein": 170,
+    "targetProtein": 170,
+    "carb": 370,
+    "targetCarb": 370,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 55 g (dry); Whey isolate 1 scoop (30 g); Blueberries 30 g; Natural peanut butter 1.75 tbsp",
+        "p": 39,
+        "c": 47,
+        "f": 18
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.25 medium",
+        "p": 14,
+        "c": 36,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5 oz (cooked); Jasmine rice 2.5 cup (cooked); Pineapple 80 g; Spinach 2 cups (raw)",
+        "p": 51,
+        "c": 125,
+        "f": 12
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 2.5 tbsp",
+        "p": 21,
+        "c": 10,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 3.25 oz (cooked); Jasmine rice 2.75 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 46,
+        "c": 152,
+        "f": 19
+      }
+    ]
+  },
+  {
+    "id": "build-2-train",
+    "phase": "Build 2",
+    "type": "train",
+    "freq": "5×/wk",
+    "kcal": 3290,
+    "targetKcal": 3290,
+    "protein": 170,
+    "targetProtein": 170,
+    "carb": 495,
+    "targetCarb": 495,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 100 g (dry); Whey isolate 1 scoop (30 g); Blueberries 70 g; Natural peanut butter 2.5 tbsp",
+        "p": 47,
+        "c": 85,
+        "f": 27
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3.5 oz (cooked); Jasmine rice 3 cup (cooked); Pineapple 120 g; Spinach 2 cups (raw)",
+        "p": 42,
+        "c": 153,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 70 g; Natural peanut butter 1.75 tbsp",
+        "p": 19,
+        "c": 18,
+        "f": 14
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 3 oz (cooked); Jasmine rice 3.25 cup (cooked); Grapefruit 1 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.5 tbsp",
+        "p": 48,
+        "c": 182,
+        "f": 20
+      }
+    ]
+  },
+  {
+    "id": "build-2-rest",
+    "phase": "Build 2",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 2765,
+    "targetKcal": 2765,
+    "protein": 170,
+    "targetProtein": 170,
+    "carb": 365,
+    "targetCarb": 365,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 65 g (dry); Whey isolate 1 scoop (30 g); Blueberries 30 g; Natural peanut butter 1.5 tbsp",
+        "p": 39,
+        "c": 53,
+        "f": 17
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5.5 oz (cooked); Jasmine rice 2.25 cup (cooked); Spinach 2 cups (raw)",
+        "p": 55,
+        "c": 103,
+        "f": 13
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 2.5 tbsp",
+        "p": 21,
+        "c": 10,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 3 oz (cooked); Jasmine rice 2.5 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.5 tbsp",
+        "p": 43,
+        "c": 142,
+        "f": 19
+      }
+    ]
+  },
+  {
+    "id": "minicut-2-train",
+    "phase": "Mini-cut 2",
+    "type": "train",
+    "freq": "4×/wk",
+    "kcal": 2480,
+    "targetKcal": 2480,
+    "protein": 225,
+    "targetProtein": 225,
+    "carb": 240,
+    "targetCarb": 240,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 75 g (dry); Whey isolate 1 scoop (30 g); Blueberries 60 g; Natural peanut butter 1.5 tbsp",
+        "p": 41,
+        "c": 65,
+        "f": 19
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 6.5 oz (cooked); Jasmine rice 0.25 cup (cooked); Pineapple 10 g; Spinach 2 cups (raw)",
+        "p": 53,
+        "c": 15,
+        "f": 14
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 1 tbsp",
+        "p": 16,
+        "c": 6,
+        "f": 8
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 11.5 oz (cooked); Jasmine rice 2.75 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.25 tbsp",
+        "p": 105,
+        "c": 140,
+        "f": 29
+      }
+    ]
+  },
+  {
+    "id": "minicut-2-refeed",
+    "phase": "Mini-cut 2",
+    "type": "refeed",
+    "freq": "1×/wk",
+    "kcal": 2800,
+    "targetKcal": 2800,
+    "protein": 225,
+    "targetProtein": 225,
+    "carb": 295,
+    "targetCarb": 295,
+    "fat": 80,
+    "targetFat": 80,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 75 g (dry); Whey isolate 1 scoop (30 g); Blueberries 50 g; Natural peanut butter 1.25 tbsp",
+        "p": 40,
+        "c": 62,
+        "f": 17
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 7.75 oz (cooked); Jasmine rice 0.75 cup (cooked); Pineapple 130 g; Spinach 2 cups (raw)",
+        "p": 66,
+        "c": 53,
+        "f": 17
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 30 g; Natural peanut butter 1.75 tbsp",
+        "p": 19,
+        "c": 12,
+        "f": 14
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 8.5 oz (cooked); Jasmine rice 2.75 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.5 tbsp",
+        "p": 88,
+        "c": 153,
+        "f": 32
+      }
+    ]
+  },
+  {
+    "id": "minicut-2-rest",
+    "phase": "Mini-cut 2",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 2040,
+    "targetKcal": 2040,
+    "protein": 225,
+    "targetProtein": 225,
+    "carb": 130,
+    "targetCarb": 130,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 55 g (dry); Whey isolate 1.5 scoop (45 g); Blueberries 70 g; Natural peanut butter 1.75 tbsp",
+        "p": 51,
+        "c": 54,
+        "f": 18
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g)",
+        "p": 12,
+        "c": 2,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 4.75 oz (cooked); Spinach 2 cups (raw)",
+        "p": 40,
+        "c": 2,
+        "f": 10
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 1 cup (150 g); Whey isolate 0.5 scoop (15 g); Natural peanut butter 1.5 tbsp",
+        "p": 43,
+        "c": 10,
+        "f": 12
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 9.5 oz (cooked); Jasmine rice 1 cup (cooked); Grapefruit 0.5 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 82,
+        "c": 64,
+        "f": 28
+      }
+    ]
+  },
+  {
+    "id": "gate-c2-train",
+    "phase": "Gate C2",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 2835,
+    "targetKcal": 2835,
+    "protein": 175,
+    "targetProtein": 175,
+    "carb": 375,
+    "targetCarb": 375,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 80 g (dry); Whey isolate 1 scoop (30 g); Blueberries 70 g; Natural peanut butter 2 tbsp",
+        "p": 43,
+        "c": 70,
+        "f": 22
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.5 medium",
+        "p": 14,
+        "c": 43,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 2.75 oz (cooked); Jasmine rice 2 cup (cooked); Pineapple 50 g; Spinach 2 cups (raw)",
+        "p": 32,
+        "c": 98,
+        "f": 7
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 30 g; Natural peanut butter 2.25 tbsp",
+        "p": 21,
+        "c": 14,
+        "f": 18
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 6 oz (cooked); Jasmine rice 2.5 cup (cooked); Grapefruit 1 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1 tbsp",
+        "p": 66,
+        "c": 146,
+        "f": 23
+      }
+    ]
+  },
+  {
+    "id": "build-3-train",
+    "phase": "Build 3",
+    "type": "train",
+    "freq": "5×/wk",
+    "kcal": 3285,
+    "targetKcal": 3285,
+    "protein": 175,
+    "targetProtein": 175,
+    "carb": 490,
+    "targetCarb": 490,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 105 g (dry); Whey isolate 1 scoop (30 g); Blueberries 70 g; Natural peanut butter 2.5 tbsp",
+        "p": 48,
+        "c": 88,
+        "f": 28
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 2 medium",
+        "p": 14,
+        "c": 56,
+        "f": 1
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3 oz (cooked); Jasmine rice 3 cup (cooked); Pineapple 40 g; Spinach 2 cups (raw)",
+        "p": 36,
+        "c": 142,
+        "f": 8
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 50 g; Natural peanut butter 1.75 tbsp",
+        "p": 19,
+        "c": 15,
+        "f": 14
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 4.25 oz (cooked); Jasmine rice 3.5 cup (cooked); Grapefruit 1 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 57,
+        "c": 192,
+        "f": 21
+      }
+    ]
+  },
+  {
+    "id": "build-3-rest",
+    "phase": "Build 3",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 2760,
+    "targetKcal": 2760,
+    "protein": 175,
+    "targetProtein": 175,
+    "carb": 360,
+    "targetCarb": 360,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 60 g (dry); Whey isolate 1 scoop (30 g); Blueberries 80 g; Natural peanut butter 2.5 tbsp",
+        "p": 42,
+        "c": 60,
+        "f": 25
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.5 medium",
+        "p": 14,
+        "c": 43,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3.75 oz (cooked); Jasmine rice 1.75 cup (cooked); Spinach 2 cups (raw)",
+        "p": 38,
+        "c": 81,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Natural peanut butter 1.75 tbsp",
+        "p": 19,
+        "c": 8,
+        "f": 14
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 5.75 oz (cooked); Jasmine rice 3 cup (cooked); Grapefruit 1 half; Sauteed vegetables 2 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 64,
+        "c": 170,
+        "f": 22
+      }
+    ]
+  },
+  {
+    "id": "minicut-3-train",
+    "phase": "Mini-cut 3",
+    "type": "train",
+    "freq": "4×/wk",
+    "kcal": 2505,
+    "targetKcal": 2505,
+    "protein": 225,
+    "targetProtein": 225,
+    "carb": 230,
+    "targetCarb": 230,
+    "fat": 75,
+    "targetFat": 75,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 30 g (dry); Whey isolate 1.5 scoop (45 g); Blueberries 80 g; Natural peanut butter 2 tbsp",
+        "p": 50,
+        "c": 40,
+        "f": 20
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 0.5 medium",
+        "p": 13,
+        "c": 16,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5.5 oz (cooked); Jasmine rice 0.5 cup (cooked); Pineapple 120 g; Spinach 2 cups (raw)",
+        "p": 49,
+        "c": 40,
+        "f": 12
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Whey isolate 0.5 scoop (15 g); Blueberries 50 g; Natural peanut butter 2 tbsp",
+        "p": 32,
+        "c": 16,
+        "f": 16
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 8.75 oz (cooked); Jasmine rice 2 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.75 tbsp",
+        "p": 83,
+        "c": 114,
+        "f": 26
+      }
+    ]
+  },
+  {
+    "id": "minicut-3-refeed",
+    "phase": "Mini-cut 3",
+    "type": "refeed",
+    "freq": "1×/wk",
+    "kcal": 2825,
+    "targetKcal": 2825,
+    "protein": 225,
+    "targetProtein": 225,
+    "carb": 300,
+    "targetCarb": 300,
+    "fat": 80,
+    "targetFat": 80,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 70 g (dry); Whey isolate 1 scoop (30 g); Blueberries 40 g; Natural peanut butter 1.75 tbsp",
+        "p": 41,
+        "c": 58,
+        "f": 19
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.5 medium",
+        "p": 14,
+        "c": 43,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 5 oz (cooked); Jasmine rice 0.25 cup (cooked); Pineapple 10 g; Spinach 2 cups (raw)",
+        "p": 42,
+        "c": 14,
+        "f": 11
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 20 g; Natural peanut butter 2.25 tbsp",
+        "p": 21,
+        "c": 12,
+        "f": 18
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 11.5 oz (cooked); Jasmine rice 3.25 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 0.5 tbsp",
+        "p": 109,
+        "c": 170,
+        "f": 31
+      }
+    ]
+  },
+  {
+    "id": "minicut-3-rest",
+    "phase": "Mini-cut 3",
+    "type": "rest",
+    "freq": "2×/wk",
+    "kcal": 2065,
+    "targetKcal": 2065,
+    "protein": 225,
+    "targetProtein": 225,
+    "carb": 120,
+    "targetCarb": 120,
+    "fat": 75,
+    "targetFat": 75,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 30 g (dry); Whey isolate 1.5 scoop (45 g); Blueberries 50 g; Natural peanut butter 3 tbsp",
+        "p": 53,
+        "c": 37,
+        "f": 26
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 1.5 cup (225 g); Banana 0.5 medium",
+        "p": 38,
+        "c": 21,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3.5 oz (cooked); Spinach 2 cups (raw)",
+        "p": 30,
+        "c": 2,
+        "f": 8
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 1 cup (150 g); Whey isolate 0.5 scoop (15 g); Natural peanut butter 2.5 tbsp",
+        "p": 46,
+        "c": 13,
+        "f": 20
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Lean 96/4 ground beef 6.5 oz (cooked); Jasmine rice 0.75 cup (cooked); Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1.25 tbsp",
+        "p": 58,
+        "c": 46,
+        "f": 22
+      }
+    ]
+  },
+  {
+    "id": "gate-c3-train",
+    "phase": "Gate C3",
+    "type": "train",
+    "freq": "7×/wk",
+    "kcal": 2860,
+    "targetKcal": 2860,
+    "protein": 175,
+    "targetProtein": 175,
+    "carb": 380,
+    "targetCarb": 380,
+    "fat": 70,
+    "targetFat": 70,
+    "meals": [
+      {
+        "meal": "Meal 1 — Breakfast",
+        "food": "Oats 45 g (dry); Whey isolate 1 scoop (30 g); Blueberries 80 g; Natural peanut butter 2 tbsp",
+        "p": 39,
+        "c": 49,
+        "f": 21
+      },
+      {
+        "meal": "Meal 2 — Mid-morning",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Banana 1.5 medium",
+        "p": 14,
+        "c": 43,
+        "f": 0
+      },
+      {
+        "meal": "Meal 3 — Lunch / post-workout",
+        "food": "Chicken thigh 3.5 oz (cooked); Jasmine rice 2.25 cup (cooked); Pineapple 40 g; Spinach 2 cups (raw)",
+        "p": 39,
+        "c": 108,
+        "f": 9
+      },
+      {
+        "meal": "Meal 4 — Afternoon snack",
+        "food": "Ratio Protein yogurt 0.5 cup (75 g); Blueberries 50 g; Natural peanut butter 2 tbsp",
+        "p": 20,
+        "c": 16,
+        "f": 16
+      },
+      {
+        "meal": "Meal 5 — Dinner",
+        "food": "Flank steak 6 oz (cooked); Jasmine rice 3 cup (cooked); Grapefruit 1 half; Sauteed vegetables 1 cup (onion + bell pepper); Natural peanut butter 1 tbsp",
+        "p": 66,
+        "c": 160,
+        "f": 23
+      }
+    ]
+  }
+]

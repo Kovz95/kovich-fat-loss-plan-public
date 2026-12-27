@@ -1,0 +1,31 @@
+name: PR Validate
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: Type check
+        run: npm run check
+      - name: Plan-variant guards
+        run: npm test
+      - run: npm run build
+      - name: Verify build outputs
+        run: |
+          test -f dist/index.cjs
+          test -f dist/public/index.html
+          echo "Server bundle: $(ls -lh dist/index.cjs | awk '{print $5}')"
+          echo "Client bundle: $(du -sh dist/public | awk '{print $1}')"

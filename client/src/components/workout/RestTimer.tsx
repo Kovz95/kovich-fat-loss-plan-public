@@ -1,0 +1,220 @@
+import { useState, useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { X as XIcon, Timer, Pause, Play } from "lucide-react";
+
+// ============================================================
+// REST TIMER — floating sticky countdown, listens for "start-rest-timer" event
+// ============================================================
+// ============================================================
+// Rest timer — persistent across page refreshes via localStorage.
+// Stores { endsAt, exerciseName, pausedRemainingSeconds | null }; we compute
+// remaining seconds from wall-clock time so a reload picks up where it left off.
+// ============================================================
+const REST_STORAGE_KEY = "cut-plan:rest-timer:v1";
+
+// ---- Shared AudioContext for the rest-timer beep ----------------------
+// Browsers require an AudioContext to be created/resumed during a user gesture.
+// We lazily create it on the first user interaction (timer start, button click,
+// pointer/keypress anywhere on the page), then keep it warm so the beep fires
+// reliably when the timer reaches 0 — even though that moment is not itself
+// a user gesture.
+let sharedAudioCtx: AudioContext | null = null;
+let audioPrimed = false;
+
+function primeAudio(): AudioContext | null {
+  try {
+    if (!sharedAudioCtx) {
+      const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+      if (!AC) return null;
+      sharedAudioCtx = new AC();
+    }
+    if (sharedAudioCtx && sharedAudioCtx.state === "suspended") {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    audioPrimed = true;
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+// Attach a one-shot listener on first mount so any user gesture primes audio.
+if (typeof window !== "undefined" && !(window as any).__restAudioPrimerInstalled) {
+  (window as any).__restAudioPrimerInstalled = true;
+  const prime = () => primeAudio();
+  window.addEventListener("pointerdown", prime, { capture: true, passive: true });
+  window.addEventListener("keydown", prime, { capture: true, passive: true });
+  window.addEventListener("touchstart", prime, { capture: true, passive: true });
+}
+
+// Play a 3-beep alert pattern using the shared, primed AudioContext.
+function playRestCompleteBeep() {
+  const ctx = primeAudio();
+  if (!ctx) return;
+  // If still suspended (Safari can be picky), try once more.
+  if (ctx.state === "suspended") {
+    ctx.resume().catch(() => {});
+  }
+  const startBeep = (offsetSec: number, freq: number, durSec: number) => {
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + offsetSec;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.5, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + durSec);
+      osc.start(t0);
+      osc.stop(t0 + durSec + 0.02);
+    } catch {}
+  };
+  // Three-beep alert pattern: 880 Hz, 880 Hz, 1175 Hz
+  startBeep(0.00, 880, 0.18);
+  startBeep(0.25, 880, 0.18);
+  startBeep(0.55, 1175, 0.35);
+}
+type RestState = { endsAt: number | null; exerciseName: string; pausedRemainingSeconds: number | null; dismissedAt: number | null };
+const REST_DEFAULT: RestState = { endsAt: null, exerciseName: "", pausedRemainingSeconds: null, dismissedAt: null };
+function readRestState(): RestState {
+  try {
+    const raw = localStorage.getItem(REST_STORAGE_KEY);
+    if (!raw) return REST_DEFAULT;
+    const parsed = JSON.parse(raw);
+    return { ...REST_DEFAULT, ...parsed };
+  } catch { return REST_DEFAULT; }
+}
+function writeRestState(s: RestState) {
+  try { localStorage.setItem(REST_STORAGE_KEY, JSON.stringify(s)); } catch {}
+}
+
+export function RestTimer() {
+  const [state, setState] = useState<RestState>(() => readRestState());
+  const [now, setNow] = useState(() => Date.now());
+  const beepedRef = useRef<boolean>(false);
+
+  // Listen for new rest-timer starts dispatched by ExerciseBlock.
+  useEffect(() => {
+    const handler = (e: any) => {
+      // The start event originates from a user gesture (Log button click) —
+      // prime the audio context now so it's running when the beep fires later.
+      primeAudio();
+      const sec = e.detail?.seconds ?? 90;
+      const next: RestState = {
+        endsAt: Date.now() + sec * 1000,
+        exerciseName: e.detail?.exerciseName ?? "",
+        pausedRemainingSeconds: null,
+        dismissedAt: null,
+      };
+      beepedRef.current = false;
+      writeRestState(next);
+      setState(next);
+    };
+    window.addEventListener("start-rest-timer", handler as any);
+    return () => window.removeEventListener("start-rest-timer", handler as any);
+  }, []);
+
+  // Tick once a second to update displayed remaining.
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, []);
+
+  // Cross-tab sync: another tab updates storage, mirror locally.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === REST_STORAGE_KEY) setState(readRestState());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Compute remaining seconds (running or paused).
+  const running = state.endsAt != null && state.pausedRemainingSeconds == null;
+  const remainingMs = state.pausedRemainingSeconds != null
+    ? state.pausedRemainingSeconds * 1000
+    : (state.endsAt != null ? Math.max(0, state.endsAt - now) : 0);
+  const seconds = Math.ceil(remainingMs / 1000);
+  const finished = running && remainingMs <= 0;
+
+  // Beep + vibrate once when the timer hits zero.
+  useEffect(() => {
+    if (!finished || beepedRef.current) return;
+    beepedRef.current = true;
+    if ("vibrate" in navigator) try { (navigator as any).vibrate([200, 100, 200, 100, 200]); } catch {}
+    playRestCompleteBeep();
+  }, [finished]);
+
+  if (state.endsAt == null && state.pausedRemainingSeconds == null) return null;
+
+  const mm = Math.floor(seconds / 60);
+  const ss = seconds % 60;
+  const showAlert = finished;
+
+  const pause = () => {
+    const remain = Math.ceil(Math.max(0, (state.endsAt ?? now) - now) / 1000);
+    const next: RestState = { ...state, pausedRemainingSeconds: remain };
+    writeRestState(next); setState(next);
+  };
+  const resume = () => {
+    if (state.pausedRemainingSeconds == null) return;
+    const next: RestState = { ...state, endsAt: Date.now() + state.pausedRemainingSeconds * 1000, pausedRemainingSeconds: null, dismissedAt: null };
+    beepedRef.current = false;
+    writeRestState(next); setState(next);
+  };
+  const bump = (delta: number) => {
+    if (state.pausedRemainingSeconds != null) {
+      const next: RestState = { ...state, pausedRemainingSeconds: Math.max(0, state.pausedRemainingSeconds + delta) };
+      writeRestState(next); setState(next);
+    } else if (state.endsAt != null) {
+      // If the timer has already expired, +15s should restart from now (not extend a stale
+      // past timestamp, which would leave the display stuck at 0:00).
+      const base = Math.max(state.endsAt, Date.now());
+      const newEndsAt = Math.max(Date.now(), base + delta * 1000);
+      const next: RestState = { ...state, endsAt: newEndsAt };
+      if (delta > 0) beepedRef.current = false;
+      writeRestState(next); setState(next);
+    }
+  };
+  const dismiss = () => {
+    const next: RestState = REST_DEFAULT;
+    writeRestState(next); setState(next);
+  };
+
+  return (
+    <div className="fixed bottom-4 right-4 z-50 w-72 max-w-[calc(100vw-2rem)]">
+      <div className={`rounded-lg border shadow-lg p-3 ${showAlert ? "bg-primary text-primary-foreground border-primary" : "bg-card border-border"}`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Timer className="w-4 h-4 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[10px] uppercase tracking-wider opacity-75">{showAlert ? "Rest complete" : state.pausedRemainingSeconds != null ? "Paused" : "Resting"}</div>
+              {state.exerciseName && <div className="text-xs truncate">{state.exerciseName}</div>}
+            </div>
+          </div>
+          <div className="text-2xl font-mono tabular-nums" data-testid="rest-timer-display">
+            {mm}:{ss.toString().padStart(2, "0")}
+          </div>
+        </div>
+        <div className="flex items-center gap-1 mt-2">
+          {running && !finished ? (
+            <Button variant="ghost" size="sm" onClick={pause} data-testid="button-pause-timer">
+              <Pause className="w-3 h-3 mr-1" /> Pause
+            </Button>
+          ) : state.pausedRemainingSeconds != null && state.pausedRemainingSeconds > 0 ? (
+            <Button variant="ghost" size="sm" onClick={resume} data-testid="button-resume-timer">
+              <Play className="w-3 h-3 mr-1" /> Resume
+            </Button>
+          ) : null}
+          <Button variant="ghost" size="sm" onClick={() => bump(15)} data-testid="button-add-15">+15s</Button>
+          <Button variant="ghost" size="sm" onClick={() => bump(-15)} data-testid="button-sub-15">-15s</Button>
+          <Button variant="ghost" size="sm" onClick={dismiss} data-testid="button-close-timer">
+            <XIcon className="w-3 h-3" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
