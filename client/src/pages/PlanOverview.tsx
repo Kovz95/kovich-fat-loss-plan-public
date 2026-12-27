@@ -226,7 +226,7 @@ export default function PlanOverview() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Arc 2: the three build cycles (Wk 49–{TARGET.horizonWeeks - 2})</CardTitle>
+          <CardTitle className="text-base">Arc 2: the three build cycles (Wk 49–{TARGET.horizonWeeks})</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm leading-relaxed">
           <p className="text-muted-foreground">

@@ -149,7 +149,9 @@ export default function Dexa() {
 
   // Check a form before sending it; says what is wrong instead of saving nonsense.
   const ifValid = (f: FormState, go: () => void) => {
-    const problem = dexaProblem(buildPayload(f, baselineFfm, programStart), localTodayISO());
+    const sameDay = transitions.some(t => t.date === f.date && t.id !== editingId);
+    const problem = sameDay ? "There is already a scan on that date. Edit that one instead."
+      : dexaProblem(buildPayload(f, baselineFfm, programStart), localTodayISO());
     if (problem) toast({ title: "Not saved", description: problem, variant: "destructive" });
     else go();
   };
@@ -178,7 +180,7 @@ export default function Dexa() {
                 </tr>
               </thead>
               <tbody>
-                {DEXA_MILESTONES.map(m => (
+                {DEXA_MILESTONES.filter(m => m.week < FUTURE_MILESTONES[0].week).map(m => (
                   <tr key={m.week} className="border-b border-border last:border-0">
                     <td className="py-2 pr-3">{m.week}</td>
                     <td className="pr-3">{m.label}</td>
@@ -191,7 +193,7 @@ export default function Dexa() {
                   </tr>
                 ))}
                 <tr className="border-b border-border bg-muted/30">
-                  <td colSpan={8} className="py-1.5 px-3 text-xs uppercase tracking-wider text-muted-foreground">Planned next — lean bulk → mini-cut (roadmap, gated on labs)</td>
+                  <td colSpan={8} className="py-1.5 px-3 text-xs uppercase tracking-wider text-muted-foreground">Then the three build cycles (each gated on labs)</td>
                 </tr>
                 {FUTURE_MILESTONES.map(m => (
                   <tr key={m.week} className="border-b border-border last:border-0 text-muted-foreground">
@@ -247,7 +249,7 @@ export default function Dexa() {
               <table className="w-full text-sm tabular-nums">
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground border-b border-border">
-                    <th className="py-2 pr-3">Wk</th><th className="pr-3">Milestone</th><th className="pr-3">Date</th><th className="pr-3">Wt</th><th className="pr-3">BF%</th><th className="pr-3">FFM</th><th className="pr-3">Ret%</th><th className="pr-3" title="FFM vs the modelled milestone; more than 5 lb under = FFM loss budget breached">FFM vs plan</th><th className="pr-3">Notes</th><th className="pr-3 text-right">Actions</th>
+                    <th className="py-2 pr-3">Wk</th><th className="pr-3">Milestone</th><th className="pr-3">Date</th><th className="pr-3">Wt</th><th className="pr-3">BF%</th><th className="pr-3">FFM</th><th className="pr-3">Ret%</th><th className="pr-3" title="FFM vs the modelled milestone; more than 5 lb under = FFM loss budget breached">FFM vs plan</th><th className="pr-3">Fat lb</th><th className="pr-3">BMD T</th><th className="pr-3">Visceral</th><th className="pr-3">Notes</th><th className="pr-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -262,6 +264,9 @@ export default function Dexa() {
                         <td className="pr-2"><EditCell k="ffmLb" type="number" form={editForm} u={eu} className="w-16" /></td>
                         <td className="pr-2 text-muted-foreground text-xs">auto</td>
                         <td className="pr-2 text-muted-foreground text-xs">auto</td>
+                        <td className="pr-2"><EditCell k="fatMassLb" type="number" form={editForm} u={eu} className="w-16" /></td>
+                        <td className="pr-2"><EditCell k="bmdTscore" type="number" form={editForm} u={eu} className="w-16" /></td>
+                        <td className="pr-2"><EditCell k="visceralFat" type="number" form={editForm} u={eu} className="w-16" /></td>
                         <td className="pr-2"><EditCell k="notes" type="text" form={editForm} u={eu} className="w-40" /></td>
                         <td className="pr-1">
                           <div className="flex items-center justify-end gap-1">
@@ -300,6 +305,9 @@ export default function Dexa() {
                             );
                           })()}
                         </td>
+                        <td className="pr-3">{t.fatMassLb?.toFixed(1) ?? "—"}</td>
+                        <td className="pr-3">{t.bmdTscore ?? "—"}</td>
+                        <td className="pr-3">{t.visceralFat ?? "—"}</td>
                         <td className="pr-3 text-muted-foreground text-xs max-w-[16rem] truncate" title={t.notes ?? ""}>{t.notes ?? ""}</td>
                         <td className="pr-1">
                           <div className="flex items-center justify-end gap-1">
@@ -375,7 +383,7 @@ function EditCell({ k, type, form, u, className }: any) {
 }
 
 function DexaChart({ transitions }: { transitions: PhaseTransition[] }) {
-  const planned = [...DEXA_MILESTONES, ...FUTURE_MILESTONES]
+  const planned = [...DEXA_MILESTONES]
     .sort((a, b) => a.week - b.week)
     .map(m => ({ week: m.week, plannedFfm: m.ffm, plannedBf: m.bf }));
   const actual = transitions

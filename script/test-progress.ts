@@ -24,6 +24,12 @@ const phase = (name: string) => PHASE_CONSTS.find(p => p.name === name)!;
 console.log("Pace verdicts");
 const cutA = phase("Cut A"); // band 0.89–1.82 lb/wk loss, target 1.35
 check("cut on target is green", evaluatePace(cutA, -1.3).flag === "green");
+{
+  // The fast edge of the band, missed by less than the two decimals shown on screen.
+  const edge = [...Array(400)].map((_, i) => -i / 100).filter((r) => evaluatePace(cutA, r).flag === "green").pop()!;
+  check("a rate that displays as the band's edge is inside it", evaluatePace(cutA, edge - 0.004).flag === "green");
+  check("a rate one step past the edge is not", evaluatePace(cutA, edge - 0.01).flag !== "green");
+}
 check("cut losing far too fast is red", evaluatePace(cutA, -2.5).flag === "red");
 check("cut losing too fast asks for MORE food", (evaluatePace(cutA, -2.5).kcalDelta ?? 0) > 0);
 check("cut losing too slowly asks for less food", (evaluatePace(cutA, -0.3).kcalDelta ?? 0) < 0);

@@ -89,7 +89,7 @@ export default function Dashboard() {
                   </>
                 )}
                 <div className="flex justify-between"><span className="text-muted-foreground">Modelled TDEE</span><span className="font-medium tabular-nums text-muted-foreground">{phase.tdee.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Day mix</span><span className="font-medium text-xs text-right">{rewriteDayStructure(phase.dayStructure, phase.type, volumeData?.totalSetsBaseline, volumeData?.setsAsWritten)}</span></div>
+                <div className="flex justify-between gap-4"><span className="shrink-0 text-muted-foreground">Day mix</span><span className="font-medium text-xs text-right">{rewriteDayStructure(phase.dayStructure, phase.type, volumeData?.totalSetsBaseline, volumeData?.setsAsWritten)}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Caffeine ceiling</span><span className="font-medium tabular-nums">{caffeineCeiling != null ? `${caffeineCeiling} mg` : "—"}</span></div>
               </div>
             )}

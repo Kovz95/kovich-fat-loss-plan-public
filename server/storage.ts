@@ -1040,10 +1040,8 @@ export class DatabaseStorage implements IStorage {
     const session = this.getWorkoutSessionById(sessionId);
     if (!session) throw new Error("Session not found");
 
-    // Resolve exercise list in priority order:
-    // 1) session's pinned exerciseIdsJson (blank/customized sessions)
-    // 2) unique exercise IDs in order of first appearance from set logs
-    // 3) all non-archived exercises for the session's dayTemplate (UI fallback)
+    // The template keeps every exercise the session shows, logged or not: its pinned
+    // list, else its day's exercises from the plan it was done on, plus any extras logged.
     let orderedIds: number[] = [];
 
     if (session.exerciseIdsJson) {
@@ -1053,24 +1051,14 @@ export class DatabaseStorage implements IStorage {
       } catch { /* fall through */ }
     }
 
-    if (orderedIds.length === 0) {
-      const sets = this.getSetLogsBySession(sessionId);
-      const seen = new Set<number>();
-      for (const s of sets) {
-        if (!seen.has(s.exerciseId)) {
-          seen.add(s.exerciseId);
-          orderedIds.push(s.exerciseId);
-        }
-      }
-    }
-
-    if (orderedIds.length === 0 && session.dayTemplate) {
-      const all = this.getExercises();
-      orderedIds = all
-        .filter((e) => !e.archived && e.dayTemplate === session.dayTemplate)
-        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    const loggedIds = Array.from(new Set(this.getSetLogsBySession(sessionId).map((s) => s.exerciseId)));
+    if (!session.exerciseIdsJson && session.dayTemplate) {
+      const plan = (loggedIds.length ? this.getExerciseById(loggedIds[0])?.planVariant : null) ?? this.getActivePlanVariant();
+      orderedIds = this.getExercisesAllVariants()
+        .filter((e) => (e.planVariant ?? "standard") === plan && e.dayTemplate === session.dayTemplate)
         .map((e) => e.id);
     }
+    orderedIds.push(...loggedIds.filter((id) => !orderedIds.includes(id)));
 
     // Build a prescription snapshot per exercise.
     // Priority for each exercise:
@@ -1093,11 +1081,11 @@ export class DatabaseStorage implements IStorage {
       // 2) most recent prior session containing this exercise
       const prior = this.getLastWorkingSetsForExercise(exId, 50);
       // getLastWorkingSetsForExercise is ordered by date DESC, set_number ASC.
-      // Take all sets from the most recent sessionDate.
+      // Take all sets from the most recent session.
       const mostRecentDate = prior.length > 0 ? prior[0].sessionDate : null;
       if (mostRecentDate) {
         const fromPrior = prior
-          .filter((s) => s.sessionDate === mostRecentDate)
+          .filter((s) => s.sessionId === prior[0].sessionId)
           .sort((a, b) => (a.setNumber ?? 0) - (b.setNumber ?? 0))
           .map((s) => ({ setNumber: s.setNumber, weightLb: s.weightLb ?? null, reps: s.reps ?? null, rpe: s.rpe ?? null }));
         if (fromPrior.length > 0) {

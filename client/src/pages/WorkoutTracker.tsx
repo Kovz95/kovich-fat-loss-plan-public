@@ -27,6 +27,11 @@ import { WorkoutEstimate } from "@/components/workout/WorkoutEstimate";
 // ============================================================
 // Component
 // ============================================================
+/** Refetch every history, suggestion and progression chart: logged sets changed. */
+const refreshExerciseStats = () => queryClient.invalidateQueries({
+  predicate: q => /^\/api\/exercises\/\d+\//.test(String(q.queryKey[0])),
+});
+
 export default function WorkoutTracker() {
   const { toast } = useToast();
   const { data: exercises = [] } = useQuery<Exercise[]>({ queryKey: ["/api/exercises"] });
@@ -203,6 +208,7 @@ export default function WorkoutTracker() {
       queryClient.invalidateQueries({ queryKey: ["/api/workout-sessions"] });
       // Set logs cascade-delete with the session; refresh aggregate analytics too.
       queryClient.invalidateQueries({ queryKey: ["/api/set-logs"] });
+      refreshExerciseStats();
     },
   });
 
@@ -963,7 +969,15 @@ function SessionDetail({
     // dayExercises would silently re-add the exercise on the next render.
     const setsToRemove = (session?.sets ?? []).filter((s) => s.exerciseId === id);
     for (const s of setsToRemove) {
-      try { await apiRequest("DELETE", `/api/set-logs/${s.id}`); } catch {}
+      try { await apiRequest("DELETE", `/api/set-logs/${s.id}`); } catch {
+        queryClient.invalidateQueries({ queryKey: [`/api/workout-sessions/${sessionId}`] });
+        toast({ title: "Exercise not removed", description: "Some of its sets could not be deleted. Try again.", variant: "destructive" });
+        return;
+      }
+    }
+    if (setsToRemove.length > 0) {
+      queryClient.invalidateQueries({ queryKey: ["/api/set-logs"] });
+      refreshExerciseStats();
     }
     // Always derive from the currently visible list (dayExercises), which may include
     // orphan blocks (logged-but-not-pinned exercises). Without snapshotting from the
@@ -1396,9 +1410,8 @@ function ExerciseBlock({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/workout-sessions/${sessionId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/suggest?session=${sessionId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/history`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/progression`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/set-logs"] });
+      refreshExerciseStats();
       setDraftReps(""); setDraftRpe(""); setDraftFailed(false); setDraftWarmup(false); setDraftNote("");
       // Trigger rest timer if exercise has restSeconds and set was a working set
       if (!draftWarmup && exercise.restSeconds && exercise.restSeconds > 0) {
@@ -1413,9 +1426,15 @@ function ExerciseBlock({
     mutationFn: async (id: number) => { await apiRequest("DELETE", `/api/set-logs/${id}`); },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/workout-sessions/${sessionId}`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/exercises/${exercise.id}/suggest?session=${sessionId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/set-logs"] });
+      refreshExerciseStats();
     },
+    onError: () => toast({ title: "Set not deleted", description: "Check your connection and try again.", variant: "destructive" }),
   });
+  const confirmDeleteSet = (s: SetLog) => {
+    const what = [s.weightLb != null ? `${displayWeight(s.weightLb, unit)} ${unit}` : null, s.reps != null ? `${s.reps} reps` : null].filter(Boolean).join(" × ");
+    if (window.confirm(`Delete ${s.isWarmup ? "this warm-up set" : `set ${s.setNumber}`}${what ? ` (${what})` : ""}? This cannot be undone.`)) deleteSet.mutate(s.id);
+  };
 
   const updateSetNote = useMutation({
     mutationFn: async ({ id, notes }: { id: number; notes: string | null }) => {
@@ -1458,14 +1477,15 @@ function ExerciseBlock({
       }
       data-exercise-status={isComplete ? "done" : isInProgress ? "in-progress" : "pending"}
     >
-      <button
-        type="button"
-        className="w-full flex items-center justify-between px-3 py-2.5 hover-elevate"
-        onClick={() => setExpanded(!expanded)}
-        data-testid={`button-toggle-${exercise.id}`}
-      >
-        <div className="flex items-center gap-2 text-left">
-          {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+      <div className="flex flex-wrap items-center justify-end">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2.5 text-left hover-elevate"
+          onClick={() => setExpanded(!expanded)}
+          data-testid={`button-toggle-${exercise.id}`}
+        >
+          {expanded ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
           {/* Status indicator: filled green check when done, amber dot when partial, hollow when pending */}
           <span
             className={
@@ -1501,8 +1521,8 @@ function ExerciseBlock({
             {(exercise.muscleGroup ?? "").toLowerCase() === "cardio" ? " min" : ""}
             {exercise.prescribedRpeLow && ` · RPE ${exercise.prescribedRpeLow}${exercise.prescribedRpeLow !== exercise.prescribedRpeHigh ? `-${exercise.prescribedRpeHigh}` : ""}`}
           </span>
-        </div>
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        </button>
+        <div className="flex items-center gap-3 px-3 pb-2.5 sm:py-2.5">
           {/* Per-exercise unit selector */}
           <div className="flex items-center gap-0.5 rounded-md border border-border bg-background overflow-hidden text-[10px]">
             {(["auto", "lb", "kg"] as const).map((opt) => {
@@ -1511,13 +1531,13 @@ function ExerciseBlock({
                 : (exercise as any).preferredUnit === opt;
               return (
                 <button
+                  type="button"
                   key={opt}
                   data-testid={`button-ex-unit-${exercise.id}-${opt}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  onClick={() => {
                     updateExerciseUnit.mutate(opt === "auto" ? null : opt);
                   }}
-                  className={`px-1.5 py-0.5 uppercase ${active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`px-2 py-1 uppercase ${active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
                   title={opt === "auto" ? `Use global (${globalUnit})` : `Force ${opt.toUpperCase()}`}
                 >
                   {opt}
@@ -1525,19 +1545,14 @@ function ExerciseBlock({
               );
             })}
           </div>
-          {sets.filter(s => !s.isWarmup).length > 0 && (
-            <span className="text-xs text-muted-foreground">
-              {sets.filter(s => !s.isWarmup).length}/{prescribedSetCount} sets
-            </span>
-          )}
           {onRemove && (
             <button
+                  type="button"
               data-testid={`button-remove-exercise-${exercise.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
+              onClick={() => {
                 if (hasLoggedSets) {
                   const ok = window.confirm(
-                    `Remove "${exercise.name}" from this session?\n\nThis hides it from the active list, but its ${sets.length} logged set(s) are preserved and still counted in history/exports.`,
+                    `Remove "${exercise.name}" from this session?\n\nThis also deletes the ${sets.length === 1 ? "set" : `${sets.length} sets`} you logged for it here. This cannot be undone.`,
                   );
                   if (!ok) return;
                 }
@@ -1551,7 +1566,7 @@ function ExerciseBlock({
             </button>
           )}
         </div>
-      </button>
+      </div>
 
       {expanded && (
         <div className="px-3 pb-3 space-y-3 border-t border-border">
@@ -1562,7 +1577,7 @@ function ExerciseBlock({
                 <span className="font-medium">Suggested:</span>
                 <span className="tabular-nums font-semibold text-base">
                   {suggestion.suggestedWeightLb != null
-                    ? `${suggestedDisplay} ${unit}`
+                    ? suggestion.suggestedWeightLb === 0 ? "bodyweight" : `${suggestedDisplay} ${unit}`
                     : "—"}
                 </span>
                 {plateMath(suggestion.suggestedWeightLb) && (
@@ -1598,7 +1613,7 @@ function ExerciseBlock({
                   </span>
                   <span>
                     Avg reps: <span className="text-foreground">{suggestion.lastSessionSummary.repsAvg}</span>
-                    <span className="opacity-60"> of {suggestion.lastSessionSummary.prescribedRepRange[0]}-{suggestion.lastSessionSummary.prescribedRepRange[1]}</span>
+                    <span className="opacity-60"> of {repsText(suggestion.lastSessionSummary.prescribedRepRange[0], suggestion.lastSessionSummary.prescribedRepRange[1])}</span>
                   </span>
                   {suggestion.lastSessionSummary.rpeAvg != null && (
                     <span>
@@ -1825,7 +1840,9 @@ function ExerciseBlock({
                       <td className="pr-2 text-right">
                         <button
                           data-testid={`button-delete-set-${s.id}`}
-                          onClick={() => deleteSet.mutate(s.id)}
+                          type="button"
+                          disabled={deleteSet.isPending}
+                          onClick={() => confirmDeleteSet(s)}
                           className="text-muted-foreground hover:text-destructive"
                           aria-label="Delete set"
                         >
@@ -2159,10 +2176,12 @@ function ExerciseLibrarySection({ exercises }: { exercises: Exercise[] }) {
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
-            <Library className="w-4 h-4" /> Exercise library
-            <Badge variant="secondary" className="ml-2 text-[10px]">{library.length || "500+"} exercises</Badge>
+            <button type="button" data-testid="button-toggle-library" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2">
+              <Library className="w-4 h-4" /> Exercise library
+            </button>
+            {library.length > 0 && <Badge variant="secondary" className="ml-2 text-[10px]">{library.length} exercises</Badge>}
           </CardTitle>
-          <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
+          <Button variant="ghost" size="sm" aria-label={open ? "Close exercise library" : "Open exercise library"} onClick={() => setOpen(!open)}>
             {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </Button>
         </div>
@@ -2180,7 +2199,7 @@ function ExerciseLibrarySection({ exercises }: { exercises: Exercise[] }) {
                 }`}
                 data-testid={`tab-${t}`}
               >
-                {t === "browse" ? "Browse 500+" : t === "custom" ? "Create custom" : `My program (${exercises.filter((e:any)=>!e.archived).length})`}
+                {t === "browse" ? "Browse" : t === "custom" ? "Create custom" : `My program (${exercises.filter((e:any)=>!e.archived).length})`}
               </button>
             ))}
           </div>

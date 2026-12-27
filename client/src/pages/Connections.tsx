@@ -204,7 +204,7 @@ export default function Connections() {
         <CardHeader><CardTitle className="text-base">Received in the last 7 days</CardTitle></CardHeader>
         <CardContent>
           {byDate.size === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing yet. Connect a device or run the Shortcut.</p>
+            <p className="text-sm text-muted-foreground">Nothing yet. Connect a device to see its numbers here.</p>
           ) : (
             <div className="space-y-3">
               {Array.from(byDate.entries()).map(([date, ms]) => (

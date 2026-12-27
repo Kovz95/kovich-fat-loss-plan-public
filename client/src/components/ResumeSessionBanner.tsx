@@ -59,8 +59,8 @@ export default function ResumeSessionBanner() {
           Workout session in progress
         </div>
         <div className="text-xs text-muted-foreground mt-0.5">
-          {label} \u00b7 started {resumable.date}
-          {elapsedLabel ? ` \u00b7 ${elapsedLabel}` : ""}
+          {label} · started {resumable.date}
+          {elapsedLabel ? ` · ${elapsedLabel}` : ""}
         </div>
       </div>
       <button

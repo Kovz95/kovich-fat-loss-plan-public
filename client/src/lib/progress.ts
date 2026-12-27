@@ -120,7 +120,9 @@ export type PaceVerdict = {
  * or moving the wrong direction, → red. Maintenance phases (band 0–0) allow
  * ±0.5 lb/wk of water noise before flagging.
  */
-export function evaluatePace(p: PhaseConst, actual: number): PaceVerdict {
+export function evaluatePace(p: PhaseConst, exact: number): PaceVerdict {
+  // Judge the figure people see: a rate shown as 1.53 must not fail a band shown as 0.58–1.53.
+  const actual = Math.round(exact * 100) / 100;
   const band = signedBand(p);
   const fmt = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(2)} lb/wk`;
 

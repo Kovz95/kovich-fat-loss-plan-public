@@ -13,7 +13,7 @@
 // Generated from /home/user/workspace/new_plan_full.json by gen_plandata.py.
 // DO NOT hand-edit numbers here; regenerate from the JSON instead.
 //
-// Structure: 18 phases / 156 weeks / 3 build cycles.
+// Structure: 18 phases / 154 weeks / 3 build cycles.
 //   Cut arc   (phases 1-9):  205.0 lb @ 24.0% -> 166.1 lb @ 10.0% (Wk 44), then a reverse diet.
 //   Build arc (phases 10-18): 3 x (build -> mini-cut to 10% -> gate), ending Wk 154.
 //
@@ -109,7 +109,7 @@ export const BASELINE = {
 export const TARGET = {
   // GOAL (the line every trajectory is plotted against)
   weightLb: 190, bfPct: 10.0, ffmLb: 171.0, ffmiRaw: 21.95,
-  horizonWeeks: 156, bfFloor: 10.0, bfCeiling: 13.0,
+  horizonWeeks: 154, bfFloor: 10.0, bfCeiling: 13.0,
   // Bottom of the cut arc (end of "Cut D -> 10%", Wk 44) per the v1 realistic forecast
   cutBottomWeight: 166.1, cutBottomBf: 10.0, cutBottomFfm: 149.5, cutBottomWeek: 44,
   // End of the reverse diet (Wk 48)
@@ -424,7 +424,7 @@ export const LONGTERM_LOOPS = [
 ];
 
 // The cut arc (phases 1-9) in the same shape as the build cycles, so the roadmap
-// reads as one continuous 156-week timeline.
+// reads as one continuous 154-week timeline.
 export const CURRENT_CUT_PHASES = [
   { loop: "Cut arc", phase: "M0 discovery", weeks: 4, start: "2026-07", end: "2026-08", age: 31, startW: 205.0, endW: 205.0, startBf: 24.0, endBf: 24.0, ffm: 155.8, ffmiRaw: 20.0, ffmiAdj: 19.5, kcal: 3040, protein: 170, pace: "+0.00" },
   { loop: "Cut arc", phase: "Cut A", weeks: 11, start: "2026-08", end: "2026-11", age: 31, startW: 205.0, endW: 189.7, startBf: 24.0, endBf: 19.0, ffm: 153.7, ffmiRaw: 19.7, ffmiAdj: 19.2, kcal: 2245, protein: 195, pace: "-1.35" },
@@ -622,16 +622,6 @@ export const DAY_TYPES: DayType[] = [
   { id: "minicut-3-rest", phase: "Mini-cut 3", type: "rest", freq: "2×/wk", kcal: 2065, targetKcal: 2065, protein: 225, targetProtein: 225, carb: 120, targetCarb: 120, fat: 75, targetFat: 75 },
   { id: "gate-c3-train", phase: "Gate C3", type: "train", freq: "7×/wk", kcal: 2860, targetKcal: 2860, protein: 175, targetProtein: 175, carb: 380, targetCarb: 380, fat: 70, targetFat: 70 },
 ];
-
-export const APPROVED_FOODS = {
-  proteins: ["Chicken thigh (skinless)", "Flank steak", "96/4 lean ground beef", "Top sirloin (interchangeable)", "Whey isolate", "Ratio Protein yogurt"],
-  carbs: ["Jasmine rice (cooked)", "Old-fashioned oats (dry)"],
-  fats: ["Natural peanut butter (primary fat)", "Refined avocado oil spray (light cooking only)"],
-  fruits: ["Blueberries", "Banana", "Pineapple", "Grapefruit"],
-  vegetables: ["Raw spinach (2 cups/day)", "Sautéed onions + bell peppers (2 cups cooked/day, ~50/50 mix)"],
-  beverages: ["Black coffee", "Sparkling mineral water", "LMNT or DIY electrolytes"],
-  forbidden: ["NO eggs · fish · pork", "NO sugar / sweeteners (Ratio yogurt is the only allowed dairy)", "NO alcohol", "NO seed oils"],
-};
 
 export const VERSION = "v2.1";
 export const PROTOCOL_VERSION = "v3.5";

@@ -7,8 +7,7 @@
  */
 import {
   lbToKg, kgToLb, displayWeight, parseDisplayWeight, otherUnitWeight,
-  plateMathLb, plateMathKg, snapToLoad, prefillWeight, plateMathFor, convertDraftWeight, trimWeight, textInUnit, wholeOrNull,
-} from "../client/src/components/workout/units";
+  plateMathLb, plateMathKg, snapToLoad, prefillWeight, plateMathFor, convertDraftWeight, trimWeight, textInUnit, wholeOrNull, plateRoundLb, plateRoundKg } from "../client/src/components/workout/units";
 
 let failures = 0;
 function check(name: string, cond: boolean, detail = "") {
@@ -92,6 +91,12 @@ check("0 is kept as 0, not blank", wholeOrNull("0") === 0);
 check("200 → 200", wholeOrNull("200") === 200);
 check("blank → nothing saved", wholeOrNull("") === null);
 check("unreadable or negative → nothing saved", wholeOrNull("abc") === null && wholeOrNull("-5") === null);
+
+console.log("Plate calculator rounds to what the plates can make");
+check("227 lb → 225", plateRoundLb(227) === 225);
+check("228 lb → 230", plateRoundLb(228) === 230);
+check("101 kg → 100", plateRoundKg(101) === 100);
+check("101.5 kg → 102.5", plateRoundKg(101.5) === 102.5);
 
 if (failures) { console.log(`\n${failures} UNIT CHECK(S) FAILED`); process.exit(1); }
 console.log("\nALL UNIT CHECKS PASS");

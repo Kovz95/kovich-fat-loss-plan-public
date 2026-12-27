@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MACROS, APPROVED_FOODS, PHASES, DAY_TYPES, type DayType, getPhaseForWeek, PROGRAM_START, VERSION, PROTOCOL_VERSION } from "@/lib/planData";
+import { MACROS, PHASES, DAY_TYPES, type DayType, getPhaseForWeek, PROGRAM_START, VERSION, PROTOCOL_VERSION } from "@/lib/planData";
 import type { Settings } from "@shared/schema";
 import { localTodayISO, programWeek } from "@/lib/progress";
 import { cn } from "@/lib/utils";
@@ -137,33 +137,6 @@ export default function Macros() {
         </CardContent>
       </Card>
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <Card>
-          <CardHeader><CardTitle className="text-base">Approved foods</CardTitle></CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <Group title="Proteins" items={APPROVED_FOODS.proteins} />
-            <Group title="Carbs" items={APPROVED_FOODS.carbs} />
-            <Group title="Fats" items={APPROVED_FOODS.fats} />
-            <Group title="Fruits" items={APPROVED_FOODS.fruits} />
-            <Group title="Vegetables" items={APPROVED_FOODS.vegetables} />
-            <Group title="Beverages" items={APPROVED_FOODS.beverages} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-base text-destructive">Off-limits</CardTitle></CardHeader>
-          <CardContent className="text-sm">
-            <ul className="space-y-1.5">
-              {APPROVED_FOODS.forbidden.map(o => (
-                <li key={o} className="flex gap-2"><span className="text-destructive">✗</span><span>{o}</span></li>
-              ))}
-            </ul>
-            <p className="text-xs text-muted-foreground mt-4 leading-relaxed">
-              <strong className="text-foreground">Fat floor:</strong> every day type sits at or above the greater of 25% of intake and 0.40 g/lb bodyweight — a hedge on testosterone at low body fat. Ratio Protein yogurt is the only allowed dairy.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
       <Card>
         <CardHeader><CardTitle className="text-base">Refeed, rest-day and maintenance rules</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm leading-relaxed">
@@ -172,17 +145,6 @@ export default function Macros() {
           <p><strong>Social meals</strong> are not built into the plan. If they happen, log honestly — the weekly review will absorb a single deviation, and the Empirical Plan re-bases your intake off the rolling empirical TDEE if the trend drifts.</p>
         </CardContent>
       </Card>
-    </div>
-  );
-}
-
-function Group({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div>
-      <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">{title}</div>
-      <ul className="space-y-1">
-        {items.map(i => <li key={i} className="flex gap-2"><span className="text-primary">✓</span><span>{i}</span></li>)}
-      </ul>
     </div>
   );
 }
