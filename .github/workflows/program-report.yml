@@ -36,7 +36,7 @@ jobs:
               prescribed_sets AS sets, prescribed_reps_low AS repsLo, prescribed_reps_high AS repsHi,
               muscle_group AS muscle, equipment, category, is_main_lift AS main, sort_order AS sort, rest_seconds AS rest
             FROM exercises WHERE archived = 0 ORDER BY variant, sort_order, name`).all();
-          const phases = db.prepare("SELECT id, name, type, start_date, end_date, set_multiplier, rpe_target, is_active FROM training_phases ORDER BY sort_order").all();
+          const phases = db.prepare("SELECT id, name, type, start_date, end_date, set_multiplier, rpe_target FROM training_phases ORDER BY sort_order").all();
           const logged = db.prepare(`SELECT COALESCE(e.plan_variant,'standard') AS variant, COUNT(DISTINCT s.session_id) AS sessions, COUNT(*) AS sets
             FROM set_logs s JOIN exercises e ON e.id = s.exercise_id GROUP BY 1`).all();
           console.log("REPORT_JSON " + JSON.stringify({ settings, exercises, phases, logged }));

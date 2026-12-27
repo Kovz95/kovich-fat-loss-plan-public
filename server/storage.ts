@@ -23,6 +23,10 @@ import { eq, desc, asc, and, or, isNull, sql } from "drizzle-orm";
 import { V97_EXERCISES } from "./exerciseSeed";
 import { EXERCISE_LIBRARY } from "./exerciseLibrary";
 import { PHASE_SCHEDULE, weekStartDate, weekEndDate } from "@shared/phaseSchedule";
+import { isDeficitPhase, overrideUntil, resolvePhase, scheduledPhase } from "@shared/activePhase";
+
+/** Today's date where the user is (APP_TIMEZONE), not in UTC. */
+const todayInAppZone = () => new Intl.DateTimeFormat("en-CA", { timeZone: process.env.APP_TIMEZONE || "Europe/London" }).format(new Date());
 
 export const sqlite = new Database("data.db");
 sqlite.pragma("journal_mode = WAL");
@@ -189,6 +193,11 @@ try {
 try {
   sqlite.exec(`UPDATE exercises SET plan_variant = 'standard' WHERE plan_variant IS NULL`);
 } catch (e) { /* table not ready */ }
+
+// Migrate settings: a training phase picked by hand (idempotent).
+for (const col of ["phase_override_id INTEGER", "phase_override_until TEXT"]) {
+  try { sqlite.exec(`ALTER TABLE settings ADD COLUMN ${col}`); } catch (e) { /* column already exists */ }
+}
 
 // Migrate settings: add active_plan_variant column if missing (idempotent).
 try {
@@ -470,7 +479,7 @@ export interface IStorage {
   updateSetLog(id: number, s: Partial<InsertSetLog>): SetLog;
   deleteSetLog(id: number): void;
   // Suggestion
-  suggestNextWeight(exerciseId: number): { suggestedWeightLb: number | null; rationale: string; action?: "add" | "hold" | "reduce" | "deload"; lastSessionSummary: any };
+  suggestNextWeight(exerciseId: number, currentSessionId?: number): { suggestedWeightLb: number | null; rationale: string; action?: "add" | "hold" | "reduce" | "deload"; lastSessionSummary: any };
   // Progression analytics
   getExerciseProgression(exerciseId: number): Array<{
     date: string; sessionId: number; week: number | null; phase: string | null;
@@ -683,16 +692,17 @@ export class DatabaseStorage implements IStorage {
   getAllSetLogs(): SetLog[] {
     return db.select().from(setLogs).orderBy(asc(setLogs.sessionId), asc(setLogs.exerciseId), asc(setLogs.setNumber)).all();
   }
-  getLastWorkingSetsForExercise(exerciseId: number, limit = 20): Array<SetLog & { sessionDate: string }> {
+  getLastWorkingSetsForExercise(exerciseId: number, limit = 20, exceptSessionId?: number): Array<SetLog & { sessionDate: string }> {
     // Join with workout_sessions to get session date; only working sets, newest first.
     const rows = sqlite.prepare(`
       SELECT sl.*, ws.date as sessionDate
       FROM set_logs sl
       JOIN workout_sessions ws ON ws.id = sl.session_id
       WHERE sl.exercise_id = ? AND sl.is_working = 1 AND sl.is_warmup = 0
-      ORDER BY ws.date DESC, sl.set_number ASC
+        AND sl.session_id <> ?
+      ORDER BY ws.date DESC, ws.id DESC, sl.set_number ASC
       LIMIT ?
-    `).all(exerciseId, limit) as any[];
+    `).all(exerciseId, exceptSessionId ?? -1, limit) as any[];
     return rows.map(r => ({
       id: r.id, sessionId: r.session_id, exerciseId: r.exercise_id, setNumber: r.set_number,
       weightLb: r.weight_lb, reps: r.reps, rpe: r.rpe,
@@ -778,11 +788,12 @@ export class DatabaseStorage implements IStorage {
   //        cap on the downside (15% if RPE>>target).
   //   5) Quantize to the nearest valid increment for the equipment.
   //   6) Deload 10% (or 15% if heavy CNS lifts: squat/dead/bench/row/OHP) after 2 consecutive misses.
-  suggestNextWeight(exerciseId: number) {
+  suggestNextWeight(exerciseId: number, currentSessionId?: number) {
     const ex = this.getExerciseById(exerciseId);
     if (!ex) return { suggestedWeightLb: null, rationale: "Exercise not found", lastSessionSummary: null };
 
-    const lastSets = this.getLastWorkingSetsForExercise(exerciseId, 50);
+    // The workout in progress is left out, so the suggestion holds still while you log it.
+    const lastSets = this.getLastWorkingSetsForExercise(exerciseId, 50, currentSessionId);
     if (lastSets.length === 0) {
       return {
         suggestedWeightLb: ex.startingLoadLb ?? null,
@@ -793,14 +804,13 @@ export class DatabaseStorage implements IStorage {
       };
     }
 
-    // Bucket by session date (most recent first — query returns desc)
-    const byDate = new Map<string, typeof lastSets>();
+    // One bucket per session, newest first (two sessions on one day stay separate).
+    const bySession = new Map<number, typeof lastSets>();
     for (const s of lastSets) {
-      if (!byDate.has(s.sessionDate)) byDate.set(s.sessionDate, [] as any);
-      byDate.get(s.sessionDate)!.push(s);
+      if (!bySession.has(s.sessionId)) bySession.set(s.sessionId, []);
+      bySession.get(s.sessionId)!.push(s);
     }
-    const sessionDates = Array.from(byDate.keys());
-    const lastSession = byDate.get(sessionDates[0])!;
+    const [lastSession, prevSession] = Array.from(bySession.values());
     const lastWeight = Math.max(...lastSession.map(s => s.weightLb ?? 0));
     const lastAtTopWeight = lastSession.filter(s => (s.weightLb ?? 0) === lastWeight);
 
@@ -846,8 +856,8 @@ export class DatabaseStorage implements IStorage {
 
     // Consecutive-miss detector across last 2 sessions at same load
     let consecMisses = 0;
-    if (sessionDates.length >= 2) {
-      const prev = byDate.get(sessionDates[1])!;
+    if (prevSession) {
+      const prev = prevSession;
       const prevTop = Math.max(...prev.map(s => s.weightLb ?? 0));
       const prevAtTop = prev.filter(s => (s.weightLb ?? 0) === prevTop);
       const lastMissed = lastAtTopWeight.some(s => (s.reps ?? 0) < repsLow || s.failed);
@@ -863,7 +873,7 @@ export class DatabaseStorage implements IStorage {
     else if (eq.includes("machine") || eq.includes("cable")) minIncrement = 2.5;
     else minIncrement = 2.5;
     const quantize = (lb: number, dir: 1 | -1 | 0) => {
-      if (dir === 0) return Math.round(lb / minIncrement) * minIncrement;
+      if (dir === 0) return lb; // holding means the same weight, never a rounded-up one
       if (dir === 1) return Math.ceil(lb / minIncrement) * minIncrement;
       return Math.floor(lb / minIncrement) * minIncrement;
     };
@@ -881,6 +891,7 @@ export class DatabaseStorage implements IStorage {
     // Deload phase cap — never increase, force a slight pull-back if reps go high.
     const isDeloadPhase = activePhase?.type === "deload";
     const isMaintenancePhase = activePhase?.type === "maintenance";
+    const deficitPhase = this.currentDeficitPhase();
 
     let suggested: number;
     let rationale: string;
@@ -937,6 +948,11 @@ export class DatabaseStorage implements IStorage {
         suggested = quantize(lastWeight, 0);
         rationale = `Deload week. Reps clean at ${fmt(lastWeight)} lb — hold here, do not chase progression.`;
         action = "hold";
+      } else if (deficitPhase) {
+        // The plan suspends progression at a deficit: keep the load, defend the muscle.
+        suggested = quantize(lastWeight, 0);
+        rationale = `${deficitPhase.replace("->", "→")} is a deficit phase, so progression is on hold. Keep ${fmt(lastWeight)} lb and match your reps.`;
+        action = "hold";
       } else if (allHitHigh && (rpeAvg == null || rpeAvg <= rpeHigh)) {
         // Top-of-range cleared, RPE in/under target → +progression (modulated by RPE headroom)
         // If RPE was meaningfully under target (>=1.0 below), bump 1.5×. If at top, 1.0×.
@@ -978,7 +994,7 @@ export class DatabaseStorage implements IStorage {
       rationale,
       action,
       lastSessionSummary: {
-        date: sessionDates[0],
+        date: lastSession[0].sessionDate,
         topWeight: lastWeight,
         sets: setMetrics.map(m => ({
           weight: m.weight, reps: m.reps, rpe: m.rpe, failed: m.failed,
@@ -1190,7 +1206,7 @@ export class DatabaseStorage implements IStorage {
   // programStartDate. Matches the seed logic in the bootstrap block above —
   // phases are anchored by sortOrder (1=B1, 2=M1, 3=B2, 4=M2, 5=B3, 6=Reverse)
   // and their (startDate,endDate) recomputed from the canonical week ranges.
-  // Also recomputes the active phase based on today's date.
+  // The live phase follows from the new dates; any phase picked by hand is cleared.
   reanchorTrainingPhases(newStartDate: string): void {
     // Training phases are matched to the 18-phase schedule BY NAME (the live
     // table mirrors the diet phases 1:1). Matching by sortOrder against the
@@ -1201,11 +1217,8 @@ export class DatabaseStorage implements IStorage {
     };
     const phases = this.getTrainingPhases();
     const updateStmt = sqlite.prepare(
-      "UPDATE training_phases SET start_date = ?, end_date = ?, is_active = 0 WHERE id = ?",
+      "UPDATE training_phases SET start_date = ?, end_date = ? WHERE id = ?",
     );
-    const today = new Date().toISOString().slice(0, 10);
-    let activeId: number | null = null;
-    let firstId: number | null = null;
     for (const p of phases) {
       const sched = PHASE_SCHEDULE.find(x => x.name === p.name);
       const r: [number, number] | undefined = sched ? [sched.weekStart, sched.weekEnd] : legacy[p.sortOrder ?? 0];
@@ -1213,31 +1226,32 @@ export class DatabaseStorage implements IStorage {
       const s = weekStartDate(newStartDate, r[0]);
       const e = weekEndDate(newStartDate, r[1]);
       updateStmt.run(s, e, p.id);
-      if (r[0] === 1 && firstId === null) firstId = p.id;
-      if (today >= s && today <= e && activeId === null) activeId = p.id;
     }
-    // Activate the phase containing today; before the start (or after the end),
-    // fall back to the week-1 phase.
-    const pick = activeId ?? firstId;
-    if (pick !== null) {
-      sqlite.prepare("UPDATE training_phases SET is_active = 1 WHERE id = ?").run(pick);
-    } else {
-      sqlite.prepare("UPDATE training_phases SET is_active = 1 WHERE sort_order = 1").run();
-    }
+    // New dates, so a phase picked under the old ones no longer means anything.
+    sqlite.prepare("UPDATE settings SET phase_override_id = NULL, phase_override_until = NULL").run();
   }
 
   // ===== Training phases =====
   getTrainingPhases(): TrainingPhase[] {
     return db.select().from(trainingPhases).orderBy(asc(trainingPhases.sortOrder), asc(trainingPhases.startDate)).all();
   }
+  /** Today's phase and how it was chosen. The old is_active column is no longer read. */
+  getPhaseStatus() {
+    const set = db.select().from(settings).get();
+    const override = set?.phaseOverrideId != null && set.phaseOverrideUntil
+      ? { phaseId: set.phaseOverrideId, until: set.phaseOverrideUntil } : null;
+    return resolvePhase(this.getTrainingPhases(), todayInAppZone(), override);
+  }
   getActiveTrainingPhase(): TrainingPhase | undefined {
-    const phases = this.getTrainingPhases();
-    // 1) Explicit active flag wins.
-    const flagged = phases.find(p => p.isActive);
-    if (flagged) return flagged;
-    // 2) Otherwise pick the phase whose date range contains today.
-    const today = new Date().toISOString().slice(0, 10);
-    return phases.find(p => p.startDate <= today && p.endDate >= today);
+    return this.getPhaseStatus().active;
+  }
+  /** Name of the deficit phase in force, or null. Follows a hand-picked phase; else the diet schedule. */
+  private currentDeficitPhase(): string | null {
+    const name = this.getActiveTrainingPhase()?.name;
+    if (name && PHASE_SCHEDULE.some(p => p.name === name)) return isDeficitPhase(name) ? name : null;
+    const start = this.getSettings()?.programStartDate;
+    const diet = start ? this.recomputeWeekAndPhase(todayInAppZone(), start).phase : null;
+    return isDeficitPhase(diet) ? diet : null;
   }
   getTrainingPhaseById(id: number): TrainingPhase | undefined {
     return db.select().from(trainingPhases).where(eq(trainingPhases.id, id)).get();
@@ -1253,10 +1267,13 @@ export class DatabaseStorage implements IStorage {
   deleteTrainingPhase(id: number): void {
     db.delete(trainingPhases).where(eq(trainingPhases.id, id)).run();
   }
+  /** Switch by hand. Lasts until the next scheduled phase begins; picking the scheduled phase clears it. */
   setActiveTrainingPhase(id: number): TrainingPhase {
-    // Clear all is_active flags, then set the one we want.
-    db.update(trainingPhases).set({ isActive: false } as any).run();
-    db.update(trainingPhases).set({ isActive: true } as any).where(eq(trainingPhases.id, id)).run();
+    const phases = this.getTrainingPhases();
+    const today = todayInAppZone();
+    const isScheduled = scheduledPhase(phases, today)?.id === id;
+    sqlite.prepare("UPDATE settings SET phase_override_id = ?, phase_override_until = ?")
+      .run(isScheduled ? null : id, isScheduled ? null : overrideUntil(phases, today));
     return this.getTrainingPhaseById(id)!;
   }
 
