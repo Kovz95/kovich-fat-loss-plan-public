@@ -20,9 +20,9 @@ import type {
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
 import { eq, desc, asc, and, or, isNull, sql } from "drizzle-orm";
-import { V97_EXERCISES } from "./exerciseSeed";
+import planSeed from "./planSeed.json";
 import { EXERCISE_LIBRARY } from "./exerciseLibrary";
-import { PHASE_SCHEDULE, weekStartDate, weekEndDate, weekAndPhase, moveReviewWeek, moveScanWeek } from "@shared/phaseSchedule";
+import { PHASE_SCHEDULE, weekStartDate, weekEndDate, weekAndPhase, moveReviewWeek, moveScanWeek, phaseDates } from "@shared/phaseSchedule";
 import { isDeficitPhase, overrideUntil, resolvePhase, scheduledPhase } from "@shared/activePhase";
 
 /** Today's date where the user is (APP_TIMEZONE), not in UTC. */
@@ -302,13 +302,11 @@ if (!existing) {
   }).run();
 }
 
-// Seed exercises from the live-synced program (Mon/Tue/Thu/Fri/Sat) if catalog is empty
+// Seed the exercises of all four plans if the table is empty (new install only).
 const existingExercise = db.select().from(exercises).get();
 if (!existingExercise) {
-  for (const ex of V97_EXERCISES) {
-    db.insert(exercises).values(ex as any).run();
-  }
-  console.log(`Seeded ${V97_EXERCISES.length} exercises (live-synced weekday program)`);
+  db.insert(exercises).values(planSeed.exercises as any).run();
+  console.log(`Seeded ${planSeed.exercises.length} exercises across the four plans`);
 }
 
 // Seed exercise_library from the hardcoded EXERCISE_LIBRARY array if empty.
@@ -348,86 +346,15 @@ if (!existingDexa) {
   }).run();
 }
 
-// Seed training phases if empty. Aligned 1:1 with the diet program in
-// planData.ts: B1 → M1 → B2 → M2 → B3 → Reverse. Dates anchored to
-// settings.programStartDate so the bar always matches the diet calendar.
+// Seed the 18 training phases if empty (new install only), dated from the program start.
 const existingTrainingPhase = db.select().from(trainingPhases).get();
 if (!existingTrainingPhase) {
-  const s = db.select().from(settings).get();
-  const programStart = s?.programStartDate || new Date().toISOString().slice(0, 10);
-  const addDays = (d: string, n: number): string => {
-    const dt = new Date(d + "T00:00:00Z");
-    dt.setUTCDate(dt.getUTCDate() + n);
-    return dt.toISOString().slice(0, 10);
-  };
-  // Week N starts at programStart + (N-1)*7 and ends at programStart + N*7 - 1.
-  const weekRange = (wStart: number, wEnd: number): [string, string] => [
-    addDays(programStart, (wStart - 1) * 7),
-    addDays(programStart, wEnd * 7 - 1),
-  ];
-  const [b1s, b1e] = weekRange(1, 10);   // B1: Wk 1-10
-  const [m1s, m1e] = weekRange(11, 13);  // M1: Wk 11-13
-  const [b2s, b2e] = weekRange(14, 23);  // B2: Wk 14-23
-  const [m2s, m2e] = weekRange(24, 26);  // M2: Wk 24-26
-  const [b3s, b3e] = weekRange(27, 34);  // B3: Wk 27-34
-  const [revs, reve] = weekRange(35, 40); // Reverse: Wk 35-40
-
-  // Today determines which phase starts active.
-  const today = new Date().toISOString().slice(0, 10);
-  const isActive = (start: string, end: string) =>
-    today >= start && today <= end ? 1 : 0;
-  // Fallback: if today is outside the entire range, activate B1.
-  const anyActive =
-    isActive(b1s, b1e) || isActive(m1s, m1e) || isActive(b2s, b2e) ||
-    isActive(m2s, m2e) || isActive(b3s, b3e) || isActive(revs, reve);
-  const a = (start: string, end: string, fallback = 0) =>
-    anyActive ? isActive(start, end) : fallback;
-
-  const insertStmt = sqlite.prepare(`
-    INSERT INTO training_phases (name, type, start_date, end_date, set_multiplier, rpe_target, rep_focus, is_active, notes, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-  insertStmt.run(
-    "B1 — Block 1", "accumulation", b1s, b1e, 1.0, "7-8", "8-12",
-    a(b1s, b1e, 1),
-    "Deepest deficit. Full volume to defend muscle during the steepest cut. Linear progression on bench/row/squat/dead/OHP.",
-    1,
-  );
-  insertStmt.run(
-    "M1 — Maintenance 1", "maintenance", m1s, m1e, 0.85, "7-8", "8-12",
-    a(m1s, m1e),
-    "Maintenance gate. Pull set volume back ~15% while kcal returns to TDEE. DEXA + lab panel at end of M1.",
-    2,
-  );
-  insertStmt.run(
-    "B2 — Block 2", "accumulation", b2s, b2e, 1.0, "7-8", "8-12",
-    a(b2s, b2e),
-    "Moderate deficit. Full volume back. Same Upper/Lower + Sat isolation structure.",
-    3,
-  );
-  insertStmt.run(
-    "M2 — Maintenance 2", "maintenance", m2s, m2e, 0.85, "7-8", "8-12",
-    a(m2s, m2e),
-    "Maintenance gate. Same playbook as M1. DEXA + lab panel at end of M2 — gates B3 entry.",
-    4,
-  );
-  insertStmt.run(
-    "B3 — Block 3", "intensification", b3s, b3e, 0.75, "8-9", "5-8",
-    a(b3s, b3e),
-    "Final cut block. Trim sets ~25%, push load and RPE. Saturday is pump-only, no progression.",
-    5,
-  );
-  insertStmt.run(
-    "Reverse diet", "reverse", revs, reve, 1.1, "7-8", "8-12",
-    a(revs, reve),
-    "Calories climbing weekly. Use the extra fuel — push volume above baseline MAV (ceiling +15%). This is the growth window.",
-    6,
-  );
-  // If today is outside the program window entirely, default-activate B1.
-  if (!anyActive) {
-    sqlite.prepare("UPDATE training_phases SET is_active = 1 WHERE sort_order = 1").run();
-  }
-  console.log(`Seeded 6 training phases aligned to diet program starting ${programStart}`);
+  const programStart = db.select().from(settings).get()?.programStartDate || new Date().toISOString().slice(0, 10);
+  db.insert(trainingPhases).values(planSeed.phases.map((p) => {
+    const { start, end } = phaseDates(programStart, p.name)!;
+    return { ...p, startDate: start, endDate: end };
+  }) as any).run();
+  console.log(`Seeded ${planSeed.phases.length} training phases starting ${programStart}`);
 }
 
 export interface IStorage {
@@ -720,6 +647,9 @@ export class DatabaseStorage implements IStorage {
   }
   createSetLog(s: InsertSetLog): SetLog {
     return db.insert(setLogs).values(s).returning().get();
+  }
+  getSetLogById(id: number): SetLog | undefined {
+    return db.select().from(setLogs).where(eq(setLogs.id, id)).get();
   }
   updateSetLog(id: number, s: Partial<InsertSetLog>): SetLog {
     return db.update(setLogs).set(s).where(eq(setLogs.id, id)).returning().get();

@@ -1,7 +1,9 @@
 import { useState, useEffect, ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Moon, Sun, Activity, CalendarDays, LineChart, Dumbbell, BookOpen, Utensils, Shield, Menu, X, Map, Link2, type LucideIcon } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Moon, Sun, LogOut, Activity, CalendarDays, LineChart, Dumbbell, BookOpen, Utensils, Shield, Menu, X, Map, Link2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { apiRequest } from "@/lib/queryClient";
 import ResumeSessionBanner from "@/components/ResumeSessionBanner";
 import { PROTOCOL_VERSION } from "@/lib/planData";
 import { NAV_ENTRIES, entryFor, type NavEntry } from "@/lib/nav";
@@ -38,6 +40,13 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { dark, setDark } = useDarkMode();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // "Sign out" only means something when the server asks for a password.
+  const { data: auth } = useQuery<{ passwordOn: boolean }>({ queryKey: ["/api/auth"], staleTime: Infinity });
+  const signOut = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/logout"),
+    onSuccess: () => window.location.reload(), // the server now answers with the sign-in page
+  });
 
   // Close mobile nav on route change
   useEffect(() => { setMobileOpen(false); }, [location]);
@@ -122,6 +131,18 @@ export default function Layout({ children }: { children: ReactNode }) {
             {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             <span>{dark ? "Light mode" : "Dark mode"}</span>
           </button>
+          {auth?.passwordOn && (
+            <button
+              type="button"
+              data-testid="button-sign-out"
+              disabled={signOut.isPending}
+              onClick={() => signOut.mutate()}
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm hover-elevate"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign out</span>
+            </button>
+          )}
         </div>
       </aside>
 

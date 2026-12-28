@@ -1,4 +1,7 @@
-// Seed exercises — REGENERATED FROM THE LIVE APP DATABASE on 2026-07-27, after the
+// Input to script/build-plan-seed.ts, which replays the later migrations on top and
+// writes server/planSeed.json. The app seeds from that file, not from this one.
+//
+// Standard exercises — REGENERATED FROM THE LIVE APP DATABASE on 2026-07-27, after the
 // Recomposition Protocol v3.1 exercise resync (server/migrations/exercise_resync_v31.sql).
 // Source of truth: running app /api/exercises (Vultr). 47 active exercises, 5 training
 // days (Mon/Tue/Thu/Fri/Sat), rest Wednesday and Sunday. Weekly total 140 build sets.

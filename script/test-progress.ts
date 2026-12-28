@@ -9,6 +9,7 @@
 import type { DailyLog } from "../shared/schema";
 import { PHASE_CONSTS } from "../client/src/lib/dailyTarget";
 import { evaluatePace, programWeek, trendWeights, trendRate, dayTarget, addDaysISO, empiricalRows } from "../client/src/lib/progress";
+import { empiricalTdee } from "../client/src/lib/tdeeEstimate";
 import { evaluateAlerts } from "../client/src/lib/alerts";
 import { caffeineCeilingMg, PHASES } from "../client/src/lib/planData";
 import { PHASE_SCHEDULE, programStartForPhase, phaseDates, weekEndDate } from "../shared/phaseSchedule";
@@ -23,6 +24,12 @@ const phase = (name: string) => PHASE_CONSTS.find(p => p.name === name)!;
 
 console.log("Pace verdicts");
 const cutA = phase("Cut A"); // band 0.89–1.82 lb/wk loss, target 1.35
+{
+  // 14-day window across both US clock changes, in this machine's timezone (npm test also runs it in New York).
+  const logs = (from: string) => Array.from({ length: 30 }, (_, i) => ({ date: addDaysISO(from, i), kcal: 2000, morningWeight: 200 - i * 0.1 }));
+  for (const [from, asOf] of [["2026-02-20", "2026-03-15"], ["2026-10-15", "2026-11-08"]])
+    check(`calorie estimate looks back exactly 14 days across the clock change (${asOf})`, empiricalTdee(logs(from), asOf)?.daysUsed === 14);
+}
 check("cut on target is green", evaluatePace(cutA, -1.3).flag === "green");
 {
   // The fast edge of the band, missed by less than the two decimals shown on screen.

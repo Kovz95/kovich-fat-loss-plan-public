@@ -35,7 +35,7 @@ const refreshExerciseStats = () => queryClient.invalidateQueries({
 export default function WorkoutTracker() {
   const { toast } = useToast();
   const { data: exercises = [] } = useQuery<Exercise[]>({ queryKey: ["/api/exercises"] });
-  const { data: sessions = [] } = useQuery<WorkoutSession[]>({ queryKey: ["/api/workout-sessions"] });
+  const { data: sessions = [], isFetching: sessionsFetching, isSuccess: sessionsLoaded } = useQuery<WorkoutSession[]>({ queryKey: ["/api/workout-sessions"] });
   const { data: settings } = useQuery<Settings>({ queryKey: ["/api/settings"] });
   // Active plan variant (standard | recovery | coach | coach_recovery). Server-side so it syncs devices.
   const { data: variantInfo } = useQuery<{
@@ -122,12 +122,12 @@ export default function WorkoutTracker() {
   useEffect(() => {
     if (
       viewingCompletedId != null &&
-      sessions.length > 0 &&
+      sessionsLoaded && !sessionsFetching &&
       !sessions.some((s) => s.id === viewingCompletedId)
     ) {
       setViewingCompletedId(null);
     }
-  }, [sessions, viewingCompletedId]);
+  }, [sessions, sessionsLoaded, sessionsFetching, viewingCompletedId]);
 
   // Selecting a session from the history table = view it as a completed
   // record (transient). Closing is global: the Close button PATCHes
