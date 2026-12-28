@@ -253,17 +253,19 @@ export default function Volume() {
         : isReverse
           ? "In growth+ zone"
           : "In growth zone";
+  const share = Math.round((data.totalSets / (data.totalSetsBaseline || data.totalSets || 1)) * 100);
+  const name = phase?.name ?? "This phase";
   const subtitle = data.setsAsWritten
     ? "Coach plan. Sets are counted exactly as your coach wrote them and are not trimmed by the training phase; cardio is left out. The MV / MEV / MAV zones still follow the active phase, so read them as a reference, not a target."
     : isDeload
-    ? "Recovery week. Volume is intentionally below MEV — the bars show your reduced set load. Status badges target a recovery zone, not growth."
+    ? `${name}: a recovery week. Volume is below MEV on purpose, and the zones are set for recovery, not growth.`
     : isMaintenance
-      ? "Maintenance gate. Set volume pulled back ~15%, MAV ceiling trimmed to mid-band. Hold muscle while diet sits at maintenance kcal — don't chase peak volume here."
+      ? `${name}: maintenance calories with ${share}% of your full set volume. Hold muscle and restore performance here.`
       : isIntensification
-        ? "Block 3 — final cut block. Set volume trimmed ~25%, load and RPE pushed. Targets sit between MEV and mid-MAV — do not chase MAV during heavy work."
+        ? `${name}: a deficit phase at ${share}% of your full set volume. The top of each zone (MAV) is lowered to match how much you can recover from in a deficit, so several muscles sitting below MEV is expected.`
         : isReverse
-          ? "Reverse diet. Calories climbing weekly — use the extra fuel to push set volume above baseline MAV (ceiling +15%). This is the growth window of the program."
-          : "Direct + indirect prescribed sets per muscle group, computed from your active exercises. Landmarks (MV / MEV / MAV) follow Renaissance Periodization conventions for an intermediate lifter; direct sets only count toward landmark zones.";
+          ? `${name}: calories climbing back, with ${share}% of your full set volume. The top of each zone (MAV) is raised 15% while you have the extra fuel.`
+          : "Direct and indirect sets per muscle group, worked out from your active exercises. The zones (MV / MEV / MAV) follow Renaissance Periodization conventions for an intermediate lifter.";
 
   return (
     <div className="space-y-6">
@@ -537,9 +539,9 @@ export default function Volume() {
             <span className="text-foreground font-medium">Landmarks:</span> MV
             (maintenance volume), MEV (minimum effective volume), MAV (maximum adaptive
             volume) follow Renaissance Periodization defaults for an intermediate lifter.
-            Sets below MV are likely junk volume; in MEV–MAV is the growth zone; above MAV
-            risks recovery debt. <span className="italic">Only direct sets are scored
-            against landmarks.</span>
+            Below MV a muscle is likely to shrink; MEV to MAV is the growth zone; above MAV
+            risks recovery debt. <span className="italic">Each muscle is scored on its total
+            (direct + indirect) sets.</span>
           </p>
           <p>
             Exercises are mapped to muscles by name pattern (e.g., "bench press" →

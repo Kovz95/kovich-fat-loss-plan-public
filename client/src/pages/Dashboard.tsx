@@ -56,7 +56,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <KPI label="Week" value={week <= 0 ? "Pre" : `${week}`} sub={phase ? phase.name : "Not started"} />
         <KPI label="Trend weight" value={currentTrend != null ? currentTrend.toFixed(1) : "—"} sub={rate14 != null ? `lb · ${rate14 > 0 ? "+" : rate14 < 0 ? "−" : ""}${Math.abs(rate14).toFixed(2)} lb/wk (14 d)` : "lb"} />
-        <KPI label="Target end" value={`${TARGET.weightLb}`} sub={`${TARGET.bfPct}% BF`} />
+        <KPI label="Goal weight" value={`${TARGET.weightLb}`} sub={`${TARGET.bfPct}% BF`} />
         <KPI label="Logged days" value={`${totalLogged}`} sub="entries" />
       </div>
 
@@ -142,7 +142,7 @@ export default function Dashboard() {
           <ArrowRight className="w-5 h-5 text-accent-foreground shrink-0 mt-0.5" />
           <div className="text-sm">
             <div className="font-medium text-accent-foreground">Three-Year Recomposition Protocol — goal {TARGET.weightLb} lb @ {TARGET.bfPct}% BF (FFM {TARGET.ffmLb} lb, raw FFMI {TARGET.ffmiRaw})</div>
-            <p className="text-muted-foreground mt-1">{PHASES.length} phases over {TARGET.horizonWeeks} weeks in two arcs. <strong>Arc 1 (Wk 1-48)</strong> opens with a 4-week M0 discovery block at maintenance to measure your real TDEE, then cuts to <strong>{TARGET.cutBottomWeight} lb @ {TARGET.cutBottomBf}% BF at Wk {TARGET.cutBottomWeek}</strong> and reverse-diets to {TARGET.postReverseWeight} lb / {TARGET.postReverseBf}%. <strong>Arc 2 (Wk 49-{TARGET.horizonWeeks - 2})</strong> is three build cycles: build to the {TARGET.bfCeiling}% ceiling → mini-cut to the {TARGET.bfFloor}% floor → 2-week DEXA/lab gate. Protein is anchored to phase-average FFM, so it rises going into cuts. On the chart, the solid gray line is the <strong>v1 realistic</strong> forecast (the plan) and the shading runs to the <strong>v2 optimistic</strong> forecast. Modelled TDEE carries a ±225 kcal band and is more likely overstated than understated — after 4 weeks of paired intake and trend data, your observed TDEE replaces the model. <Link href="/plan" className="text-primary hover:underline">Full plan overview →</Link></p>
+            <p className="text-muted-foreground mt-1">{PHASES.length} phases over {TARGET.horizonWeeks} weeks in two arcs. <strong>Arc 1 (Wk 1-48)</strong> opens with a 4-week M0 discovery block at maintenance to measure your real TDEE, then cuts to <strong>{TARGET.cutBottomWeight} lb @ {TARGET.cutBottomBf}% BF at Wk {TARGET.cutBottomWeek}</strong> and reverse-diets to {TARGET.postReverseWeight} lb / {TARGET.postReverseBf}%. <strong>Arc 2 (Wk 49-{TARGET.horizonWeeks})</strong> is three build cycles: build to the {TARGET.bfCeiling}% ceiling → mini-cut to the {TARGET.bfFloor}% floor → 2-week DEXA/lab gate. Protein is anchored to phase-average FFM, so it rises going into cuts. On the chart, the solid gray line is the <strong>v1 realistic</strong> forecast (the plan) and the shading runs to the <strong>v2 optimistic</strong> forecast. Modelled TDEE carries a ±225 kcal band and is more likely overstated than understated — after 4 weeks of paired intake and trend data, your observed TDEE replaces the model. <Link href="/plan" className="text-primary hover:underline">Full plan overview →</Link></p>
           </div>
         </CardContent>
       </Card>

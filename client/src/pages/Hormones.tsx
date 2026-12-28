@@ -25,8 +25,8 @@ export default function Hormones() {
               </thead>
               <tbody>
                 {[
-                  ["Fat intake", "0.40 g/lb BW (and ≥25% of intake)", "Cholesterol substrate for steroidogenesis. Below this = testosterone dive. Same floor as Macros & Diet."],
-                  ["Sleep", "7 hours actual", "1 hr below ideal = ~15% testosterone drop within a week."],
+                  ["Fat intake", "0.40 g/lb BW (and ≥25% of intake in a deficit)", "Cholesterol substrate for steroidogenesis. Below this = testosterone dive. Same floor as Macros & Diet."],
+                  ["Sleep", "7 hours actual", "In a small study of young men, a week of 5-hour nights lowered daytime testosterone 10–15%."],
                   ["Steps", "8,000/day", "Sub-EAT minimum for insulin sensitivity and mood."],
                   ["Whoop recovery", "≥50 for 3-day rolling avg", "Sustained <50 = nervous-system overdraft. Pause caffeine, add rest day."],
                   ["RHR drift", "+5 bpm over 7-day avg", "Early signal of allostatic load."],
@@ -63,7 +63,7 @@ export default function Hormones() {
         <CardContent className="space-y-2 text-sm leading-relaxed">
           <p><strong>Sleep hygiene:</strong> hard light cutoff 1 hr before bed. Room ≤66 °F. No caffeine past noon, and tighten the cutoff further in the deep cut — the lowest-fuel phase. Whoop sleep coach is honest — defer to it.</p>
           <p><strong>Sauna:</strong> 2-3× per week, 15-20 min at 170-190 °F. Augments growth hormone, supports sleep.</p>
-          <p><strong>Stress management:</strong> non-negotiable. Citadel cycles will spike cortisol — short walks between blocks, no caffeine when stress is already elevated.</p>
+          <p><strong>Stress management:</strong> non-negotiable. Busy stretches at work will spike cortisol — short walks between blocks, no caffeine when stress is already elevated.</p>
         </CardContent>
       </Card>
     </div>

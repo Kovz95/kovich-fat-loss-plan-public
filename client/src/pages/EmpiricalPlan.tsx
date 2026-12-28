@@ -46,8 +46,9 @@ export default function EmpiricalPlan() {
   const programStart = settings?.programStartDate ?? PROGRAM_START;
   const today = localTodayISO();
   // Shared with the Dashboard and Daily Log, so "today's target" everywhere
-  // is exactly the intake shown in this table.
-  const rows: EmpiricalPlanRow[] = useMemo(() => empiricalRows(logs, programStart, today), [logs, programStart, today]);
+  // is exactly the intake shown in this table. Like them it reads up to yesterday,
+  // so the target holds still while you log today.
+  const rows: EmpiricalPlanRow[] = useMemo(() => empiricalRows(logs.filter(l => l.date < today), programStart, today), [logs, programStart, today]);
 
   const current = rows.find(r => r.isCurrent);
   const anyObserved = rows.some(r => r.usesObserved);
@@ -64,7 +65,7 @@ export default function EmpiricalPlan() {
         <p className="text-sm text-muted-foreground max-w-3xl">
           The full 18-phase table, rebuilt off your <strong className="text-foreground">own observed TDEE</strong> once you have{" "}
           <strong className="text-foreground">{EMPIRICAL_MIN_DAYS} days ({EMPIRICAL_MIN_DAYS / 7} weeks)</strong> of paired
-          intake + weight data. Observed TDEE uses your most recent {EMPIRICAL_MIN_DAYS} paired days <em>whatever phase they fall in</em>, so
+          intake + weight data, up to yesterday. Observed TDEE uses your most recent {EMPIRICAL_MIN_DAYS} paired days <em>whatever phase they fall in</em>, so
           short gates re-baseline off the prior four weeks. Each phase's intake = observed TDEE − its published deficit. A{" "}
           <strong className="text-foreground">guardrail</strong> then checks your actual rate — measured only inside the phase, after{" "}
           {GUARDRAIL_MIN_DAYS} days — against the phase's published band; if you're losing/gaining <em>too fast or too slow</em>, it re-centres
@@ -208,7 +209,11 @@ export default function EmpiricalPlan() {
                           : <span className="text-muted-foreground italic">model</span>}
                       </td>
                       <td className="py-1.5 px-2 text-right tabular-nums">
-                        {r.adjustedDeficit === 0 ? "0" : (r.adjustedDeficit > 0 ? `−${r.adjustedDeficit}` : `+${Math.abs(r.adjustedDeficit)}`)}
+                        {(() => {
+                          // Unadjusted rows show the plan's own deficit, not it plus a few kcal of rounding.
+                          const d = r.delta === 0 ? r.deficit : r.adjustedDeficit;
+                          return d === 0 ? "0" : d > 0 ? `−${d}` : `+${Math.abs(d)}`;
+                        })()}
                       </td>
                       <td className="py-1.5 px-2 text-right tabular-nums text-muted-foreground">{r.targetRate === 0 ? "—" : fmtRate(r.targetRate)}</td>
                       <td className="py-1.5 px-2 text-right tabular-nums text-muted-foreground">{fmtBand(r.band.lo, r.band.hi)}</td>

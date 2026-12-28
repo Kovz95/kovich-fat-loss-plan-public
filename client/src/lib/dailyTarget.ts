@@ -136,19 +136,28 @@ export function empiricalTdee(avgIntake: number, lbLost: number, days: number): 
 // The PDF's per-day kcal (train/refeed/rest) are scaled by the ratio
 // (liveWeeklyTarget / planWeeklyAvg) so the day-to-day SHAPE is preserved
 // but the whole week re-centres on the empirically-driven number.
-// Protein is held at the phase floor (§ protein arithmetic); fat/carb flex.
-// Rest days are floored at BMR (§5 note).
+// Protein is held at the phase floor (§ protein arithmetic); carbs flex.
+// Fat is the plan's figure, raised where YOUR weight or intake needs more (§5:
+// 0.40 g/lb, and 25% of intake in a deficit).
+// Rest days are floored at BMR (§5 note); what that adds comes off the other days,
+// so the week still averages the target.
 // ------------------------------------------------------------------
 export type CycledDay = { type: DayType; kcal: number; p: number; f: number; c: number; n: number };
-export function cycledDays(phase: PhaseConst, liveWeeklyTarget: number, bmrFloor: number): CycledDay[] {
+export function cycledDays(phase: PhaseConst, liveWeeklyTarget: number, bmrFloor: number, weightLb = 0): CycledDay[] {
   const ratio = phase.wkAvg > 0 ? liveWeeklyTarget / phase.wkAvg : 1;
   const out: CycledDay[] = [];
+  const inDeficit = phase.type === "cut" || phase.type === "deep_cut";
+  const up5 = (x: number) => Math.ceil(Math.round(x * 10) / 50) * 5;
+  const restPlan = phase.rest ? Math.round((phase.rest.kcal * ratio) / 5) * 5 : 0;
+  const restKcal = Math.max(restPlan, Math.round(bmrFloor / 5) * 5);
+  const otherDays = phase.train.n + (phase.refeed?.n ?? 0);
+  const giveBack = phase.rest ? ((restKcal - restPlan) * phase.rest.n) / otherDays : 0;
   const scale = (m: DayMacro, type: DayType): CycledDay => {
-    let kcal = Math.round((m.kcal * ratio) / 5) * 5;
-    if (type === "rest") kcal = Math.max(kcal, Math.round(bmrFloor / 5) * 5);
+    const kcal = type === "rest" ? restKcal : Math.round((m.kcal * ratio - giveBack) / 5) * 5;
+    const f = Math.max(m.f, up5(0.4 * weightLb), inDeficit && weightLb > 0 ? up5((0.25 * kcal) / 9) : 0);
     // Re-derive carbs so P/F stay fixed and kcal ties out: C = (kcal − 4P − 9F)/4
-    const c = Math.max(0, Math.round((kcal - 4 * m.p - 9 * m.f) / 4));
-    return { type, kcal, p: m.p, f: m.f, c, n: m.n };
+    const c = Math.max(0, Math.round((kcal - 4 * m.p - 9 * f) / 4));
+    return { type, kcal, p: m.p, f, c, n: m.n };
   };
   out.push(scale(phase.train, "train"));
   if (phase.refeed) out.push(scale(phase.refeed, "refeed"));

@@ -3,6 +3,8 @@ import { Link } from "wouter";
 import { PHASES, BASELINE, TARGET, ENDPOINT_SCENARIOS, SCENARIO_READ_MARKERS, ffmiFromFfm, weeklySetTargetsFor, VERSION, PROTOCOL_VERSION } from "@/lib/planData";
 import { useQuery } from "@tanstack/react-query";
 import { type PlanVariant, normalizeVariant, trackedLifts } from "@shared/planVariant";
+import { fmtDay } from "@/hooks/use-program-start";
+import type { PhaseTransition } from "@shared/schema";
 import { ArrowRight } from "lucide-react";
 
 export default function PlanOverview() {
@@ -20,6 +22,10 @@ export default function PlanOverview() {
   });
   const setTargets = weeklySetTargetsFor(volumeData?.totalSetsBaseline, volumeData?.setsAsWritten);
   const base = ffmiFromFfm(BASELINE.ffmLb);
+  // The first real scan, when it differs from the figures the forecast starts from.
+  const { data: scans = [] } = useQuery<PhaseTransition[]>({ queryKey: ["/api/phase-transitions"] });
+  const first = [...scans].sort((x, y) => x.date.localeCompare(y.date))[0];
+  const scan = first?.weightLb != null && first.ffmLb != null && first.bodyFatPct != null && first.weightLb !== BASELINE.weightLb ? first : null;
   const v1 = ENDPOINT_SCENARIOS[0];
   return (
     <div className="space-y-8">
@@ -48,7 +54,7 @@ export default function PlanOverview() {
         <CardContent>
           <div className="grid sm:grid-cols-2 gap-6">
             <div>
-              <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Baseline DEXA ({BASELINE.dexaDate})</div>
+              <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Program start, as the plan models it</div>
               <Row k="Age" v={`${BASELINE.age} y`} />
               <Row k="Height" v={`6'2" (${BASELINE.heightIn}")`} />
               <Row k="Weight" v={`${BASELINE.weightLb} lb`} />
@@ -57,6 +63,11 @@ export default function PlanOverview() {
               <Row k="FFM" v={`${BASELINE.ffmLb} lb`} />
               <Row k="FFMI (raw / adj.)" v={`${base.raw.toFixed(1)} / ${base.adjusted.toFixed(1)}`} />
               <Row k="BMD T-score" v={`+${BASELINE.bmdTscore}`} />
+              {scan && (
+                <p className="mt-3 text-xs text-muted-foreground leading-relaxed" data-testid="text-actual-baseline">
+                  Your own scan on {fmtDay(scan.date)} read {scan.weightLb} lb, {scan.bodyFatPct}% body fat, {scan.ffmLb} lb FFM. The plan&apos;s forecasts start from the figures above, not from that scan.
+                </p>
+              )}
             </div>
             <div>
               <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Goal & v1 realistic forecast</div>

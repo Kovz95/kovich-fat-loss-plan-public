@@ -392,8 +392,8 @@ function DexaChart({ transitions }: { transitions: PhaseTransition[] }) {
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart margin={{ top: 10, right: 16, bottom: 10, left: 0 }}>
               <XAxis dataKey="week" type="number" domain={[0, "dataMax"]} tick={axis} tickLine={false} axisLine={{ stroke: "hsl(var(--border))" }} allowDuplicatedCategory={false} />
-              <YAxis yAxisId="ffm" tick={axis} tickLine={false} axisLine={false} unit=" lb" width={56} domain={["dataMin - 3", "dataMax + 3"]} />
-              <YAxis yAxisId="bf" orientation="right" tick={axis} tickLine={false} axisLine={false} unit="%" width={40} domain={[0, "dataMax + 3"]} />
+              <YAxis yAxisId="ffm" tick={axis} tickLine={false} axisLine={false} unit=" lb" width={56} domain={[(lo: number) => Math.floor((lo - 1) / 5) * 5, (hi: number) => Math.ceil((hi + 1) / 5) * 5]} />
+              <YAxis yAxisId="bf" orientation="right" tick={axis} tickLine={false} axisLine={false} unit="%" width={40} domain={[0, (hi: number) => Math.ceil((hi + 1) / 10) * 10]} />
               <Tooltip
                 contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6, fontSize: 12 }}
                 labelFormatter={(w) => `Week ${w}`}

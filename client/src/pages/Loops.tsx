@@ -19,7 +19,7 @@ type SetTargets = ReturnType<typeof weeklySetTargetsFor>;
 function phaseNote(p: LoopPart, sets: SetTargets): string {
   const wk = `Wk ${p.weekStart}-${p.weekEnd}`;
   if (p.kind === "bulk") {
-    return `${wk}. ${p.weeks} weeks at ${p.kcal.toLocaleString()} kcal on training days' weekly average, protein ${p.protein} g/day. Scale weight climbs ${p.startW.toFixed(1)} → ${p.endW.toFixed(1)} lb at ${p.pace} lb/wk, body fat ${p.startBf.toFixed(1)} → ${p.endBf.toFixed(1)}%. Full build volume (${sets.build} sets/wk). Drive the six tracked lifts up week over week; the surplus is small, so a fast scale climb means the surplus drifted — recompute it off your trailing 2-week average, not off the forecast.`;
+    return `${wk}. ${p.weeks} weeks at ${p.kcal.toLocaleString()} kcal a day (weekly average), protein ${p.protein} g/day. Scale weight climbs ${p.startW.toFixed(1)} → ${p.endW.toFixed(1)} lb at ${p.pace} lb/wk, body fat ${p.startBf.toFixed(1)} → ${p.endBf.toFixed(1)}%. Full build volume (${sets.build} sets/wk). Drive the six tracked lifts up week over week; the surplus is small, so a fast scale climb means the surplus drifted — recompute it off your trailing 2-week average, not off the forecast.`;
   }
   if (p.kind === "minicut") {
     return `${wk}. ${p.weeks} weeks stripping ${(p.startW - p.endW).toFixed(1)} lb at ${p.pace} lb/wk to bring body fat from ${p.startBf.toFixed(1)}% back to the ${p.endBf.toFixed(1)}% floor. Protein goes UP to ${p.protein} g/day (the cut g/kg-FFM rule) to spare muscle; weekly sets drop to ${sets.cut}. Hold training intensity — the strength index is the halt criterion, not the scale.`;

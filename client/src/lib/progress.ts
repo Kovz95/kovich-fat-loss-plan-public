@@ -207,10 +207,15 @@ function balance(paired: Paired[]): { observedTdee: number; actualRate: number }
   if (paired.length < 2) return null;
   const first = paired[0].date;
   const last = paired[paired.length - 1].date;
-  const spanDays = daysBetween(last, first) + 1;
-  // Average each end over a week to damp water noise.
-  const wStart = meanOf(paired.filter(p => p.date <= addDaysISO(first, 6)).map(p => p.w));
-  const wEnd = meanOf(paired.filter(p => p.date >= addDaysISO(last, -6)).map(p => p.w));
+  // Average each end over a week to damp water noise. The change between those two
+  // averages took the days between their MIDDLES, not the whole run: dividing by the
+  // whole run understated the rate by a quarter over 28 days and by half over 14.
+  const head = paired.filter(p => p.date <= addDaysISO(first, 6));
+  const tail = paired.filter(p => p.date >= addDaysISO(last, -6));
+  const wStart = meanOf(head.map(p => p.w)), wEnd = meanOf(tail.map(p => p.w));
+  const middle = (ps: Paired[]) => meanOf(ps.map(p => daysBetween(p.date, first)));
+  const spanDays = middle(tail) - middle(head);
+  if (!(spanDays > 0)) return null;
   const kc = meanOf(paired.map(p => p.kcal));
   if (![wStart, wEnd, kc].every(Number.isFinite)) return null;
   const lbChange = wStart - wEnd; // positive = losing
@@ -290,7 +295,7 @@ export function dayTarget(
   const row = rows.find(r => r.id === phase.id);
   const weeklyTarget = row ? row.adjustedIntake : phase.wkAvg;
   const latestWeight = latestTrend(logs) ?? BASELINE.weightLb;
-  const days = cycledDays(phase, weeklyTarget, bmr(latestWeight, BASELINE.age));
+  const days = cycledDays(phase, weeklyTarget, bmr(latestWeight, BASELINE.age), latestWeight);
   const calendar = getDayType(parseLocalISO(dateISO), phase);
   let dayType: DayType = opts.rest === true ? "rest"
     : opts.rest === false ? (calendar === "refeed" ? "refeed" : "train")

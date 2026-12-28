@@ -269,7 +269,7 @@ export default function DailyLog() {
           </CardTitle>
           {phase && (
             <p className="text-xs text-muted-foreground tabular-nums">
-              {week < 1 ? "Before the program starts" : `Week ${week} · ${phase.name}`} · target {phase.kcal ?? phase.tdee} kcal · {phase.protein} g protein
+              {week < 1 ? "Before the program starts" : `Week ${week} · ${phase.name}`} · plan average {phase.kcal ?? phase.tdee} kcal · {phase.protein} g protein
             </p>
           )}
         </CardHeader>
@@ -399,7 +399,7 @@ export default function DailyLog() {
                       </div>
                       <div className={`text-sm tabular-nums ${defClass(eDeficit7)}`}>{defLabel(eDeficit7)}</div>
                       <p className="text-[11px] text-muted-foreground pt-1 leading-snug tabular-nums">
-                        {emp7.daysUsed}-day span · avg {emp7.avgKcal} kcal · {emp7.weightChangeLb > 0 ? "+" : ""}{emp7.weightChangeLb} lb ({emp7.startWeight}→{emp7.endWeight}). Reacts fast, noisier.
+                        {emp7.daysUsed}-day span · avg {emp7.avgKcal} kcal · {emp7.weightChangeLb > 0 ? "+" : ""}{emp7.weightChangeLb} lb ({emp7.startWeight.toFixed(1)}→{emp7.endWeight.toFixed(1)}). Reacts fast, noisier.
                       </p>
                     </>
                   ) : (
@@ -425,7 +425,7 @@ export default function DailyLog() {
                       </div>
                       <div className={`text-sm tabular-nums ${defClass(eDeficit)}`}>{defLabel(eDeficit)}</div>
                       <p className="text-[11px] text-muted-foreground pt-1 leading-snug tabular-nums">
-                        {emp.daysUsed}-day span · avg {emp.avgKcal} kcal · {emp.weightChangeLb > 0 ? "+" : ""}{emp.weightChangeLb} lb ({emp.startWeight}→{emp.endWeight}). Smoother, most reliable.
+                        {emp.daysUsed}-day span · avg {emp.avgKcal} kcal · {emp.weightChangeLb > 0 ? "+" : ""}{emp.weightChangeLb} lb ({emp.startWeight.toFixed(1)}→{emp.endWeight.toFixed(1)}). Smoother, most reliable.
                       </p>
                     </>
                   ) : (

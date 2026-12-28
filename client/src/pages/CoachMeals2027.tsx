@@ -149,7 +149,7 @@ function DayCard({ day, units, weighing, phaseName }: { day: Day27; units: Units
         </div>
         {target && diff != null && (
           <div className="text-xs text-muted-foreground tabular-nums pt-1" data-testid={`coach2027-vs-phase-${day.id}`}>
-            Your {target.phase} {day.id === "train" ? "train" : "rest"}-day target: {target.targetKcal.toLocaleString()} kcal · P {target.targetProtein} · C {target.targetCarb} · F {target.targetFat}
+            The plan&apos;s {target.phase} {day.id === "train" ? "train" : "rest"}-day target: {target.targetKcal.toLocaleString()} kcal · P {target.targetProtein} · C {target.targetCarb} · F {target.targetFat}
             <span className={cn("ml-1", diff > 0 ? "text-amber-500" : "text-muted-foreground")}>(coach plan {diff > 0 ? "+" : ""}{diff.toLocaleString()} kcal)</span>
           </div>
         )}
