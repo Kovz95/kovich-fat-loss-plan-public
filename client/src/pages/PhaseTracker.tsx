@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 import {
   PHASES,
@@ -10,32 +11,12 @@ import {
   DEXA_MILESTONES,
   getPhaseForWeek,
   projectedWeight,
-  ffmiFromFfm,
   rewriteDayStructure,
   VERSION,
   PROTOCOL_VERSION,
 } from "@/lib/planData";
 import type { DailyLog, Settings } from "@shared/schema";
 import { latestTrend } from "@/lib/progress";
-
-// Projected body-fat % at a given program week, from the DEXA milestone curve.
-// Exact at milestone weeks; linearly interpolated between them.
-function projectedBfAtWeek(week: number): number | null {
-  const ms = [...DEXA_MILESTONES].sort((a, b) => a.week - b.week);
-  if (ms.length === 0) return null;
-  const exact = ms.find(m => m.week === week);
-  if (exact) return exact.bf;
-  if (week <= ms[0].week) return ms[0].bf;
-  if (week >= ms[ms.length - 1].week) return ms[ms.length - 1].bf;
-  for (let i = 0; i < ms.length - 1; i++) {
-    const a = ms[i], b = ms[i + 1];
-    if (week > a.week && week < b.week) {
-      const t = (week - a.week) / (b.week - a.week);
-      return a.bf + t * (b.bf - a.bf);
-    }
-  }
-  return null;
-}
 
 // --- Date helpers ---
 function parseISO(s: string): Date {
@@ -276,71 +257,6 @@ export default function PhaseTracker() {
         </div>
       )}
 
-      {/* All phases ladder */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">All phases</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="table-phases">
-              <thead className="bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="text-left px-4 py-2.5 font-medium">Phase</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Weeks</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Dates</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Kcal</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Pace</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Projected end weight</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Projected BF%</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Proj. FFMI</th>
-                  <th className="text-left px-4 py-2.5 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {PHASES.map(p => {
-                  const startD = dateForWeekStart(p.weekStart, programStartISO);
-                  const endD = dateForWeekEnd(p.weekEnd, programStartISO);
-                  const status: "done" | "current" | "upcoming" =
-                    week > p.weekEnd ? "done" : week >= p.weekStart && week <= p.weekEnd ? "current" : "upcoming";
-                  const endProjWeight = projectedWeight(p.weekEnd);
-                  const endProjBf = projectedBfAtWeek(p.weekEnd);
-                  return (
-                    <tr key={p.id} className={cn("border-t border-border", status === "current" && "bg-primary/5")}>
-                      <td className="px-4 py-3 font-medium">{p.name}</td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {p.weekStart === p.weekEnd ? `Wk ${p.weekStart}` : `Wk ${p.weekStart}–${p.weekEnd}`}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
-                        {fmtDateShort(startD)} – {fmtDateShort(endD)}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground tabular-nums">
-                        {p.kcal != null ? `${p.kcal}` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground tabular-nums">
-                        {p.paceLbWk != null && p.paceLbWk !== 0 ? `${p.paceLbWk > 0 ? "+" : "−"}${Math.abs(p.paceLbWk).toFixed(2)} lb/wk` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground tabular-nums">
-                        {endProjWeight.toFixed(1)} lb
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground tabular-nums">
-                        {endProjBf != null ? `${endProjBf.toFixed(1)}%` : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground tabular-nums">
-                        {(() => { const ms = DEXA_MILESTONES.find(x => x.week === p.weekEnd); return ms ? ffmiFromFfm(ms.ffm).adjusted.toFixed(1) : "—"; })()}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusPill status={status} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Next milestones */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <Card>
@@ -391,7 +307,8 @@ export default function PhaseTracker() {
         <CardHeader>
           <CardTitle className="text-lg">{TOTAL_WEEKS}-week map</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Each square is one week, colored by phase. Solid weeks have at least one logged day; outlined weeks have none.
+            Each square is one week, colored by phase. Solid weeks have at least one logged day; outlined weeks have none.{" "}
+            <Link href="/tables" className="text-primary hover:underline" data-testid="link-phase-table">See every phase with its dates and targets</Link>
           </p>
         </CardHeader>
         <CardContent>
@@ -406,6 +323,7 @@ export default function PhaseTracker() {
                   key={wk}
                   week={wk}
                   phase={p?.type ?? "rest"}
+                  phaseName={p?.name ?? ""}
                   status={status}
                   logged={logged}
                   date={dateForWeekStart(wk, programStartISO)}
@@ -464,24 +382,10 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function StatusPill({ status }: { status: "done" | "current" | "upcoming" }) {
-  const styles = {
-    done: "bg-muted text-muted-foreground",
-    current: "bg-primary/15 text-primary border border-primary/30",
-    upcoming: "border border-border text-muted-foreground",
-  } as const;
-  const labels = { done: "Complete", current: "Active", upcoming: "Upcoming" } as const;
-  return (
-    <span className={cn("inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium", styles[status])}>
-      {labels[status]}
-    </span>
-  );
-}
-
 function WeekCell({
-  week, phase, status, logged, date,
+  week, phase, phaseName, status, logged, date,
 }: {
-  week: number; phase: string; status: "past" | "current" | "future"; logged: boolean; date: Date;
+  week: number; phase: string; phaseName: string; status: "past" | "current" | "future"; logged: boolean; date: Date;
 }) {
   // Keyed on phase TYPE, not phase id, so it survives plan-version changes.
   const phaseVar: Record<string, string> = {
@@ -491,7 +395,7 @@ function WeekCell({
   const state = status === "future" ? "future" : logged ? "logged" : "empty";
   return (
     <div
-      title={`Week ${week} · ${fmtDateShort(date)}${state === "logged" ? " · logged" : state === "empty" ? " · nothing logged" : ""}`}
+      title={`Week ${week} · ${phaseName} · ${fmtDateShort(date)}${state === "logged" ? " · logged" : state === "empty" ? " · nothing logged" : ""}`}
       data-testid={`cell-week-${week}`}
       data-state={state}
       className={cn(

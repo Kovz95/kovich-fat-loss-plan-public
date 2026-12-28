@@ -24,6 +24,26 @@ title depends on the current phase show the phase the sample data was in.
 Removed: `/meals` (the app's own menus) and `/coach-meals` (the Cut 5 coach plan). Both redirect to
 `/coach-meals-2027`. See `archive/retired-meal-plans/README.md`.
 
+## Repeated tables merged (27 December 2026)
+
+The lists further down describe the pages before this change. Where each removed table went:
+
+| Removed | Now in |
+|---|---|
+| Phase Tracker: All phases (18 rows, with status) | The Plan > Phase Table |
+| Overview: Phase architecture (18 rows) | The Plan > Phase Table |
+| Overview: Full timeline (18 rows) | The Plan > Phase Table (cycle headings, age, start and end figures) |
+| Overview: Arc 2, the three build cycles (9 rows and notes) | Phase Table for figures; Overview > Phase narratives for the notes; Build Cycles for the lab gate and closing advice |
+| Build Cycles: three tables (9 rows) | Phase Table for figures; dates and end FFM / FFMI are also in each part's note |
+| Full Tables: phase deficits (11 rows) | Phase Table > Calories, in kcal and percent |
+| Full Tables: v1 and v2 outcome forecasts (18 rows each) | Phase Table, with the forecast switch |
+| Training Program: Saturday volume by phase (18 rows) | Training Program > Sets per day by phase (Sat and RPE columns); the notes once per kind of phase below it |
+| Weekly Volume: Sets per day | The day headings of Volume by day & muscle; every phase in Training Program |
+
+Kept, because they answer a different question: the Empirical Plan table (your observed burn), Macros by
+phase (fat and carbs), DEXA milestones, and the caffeine table. `script/test-phase-table.ts` checks the
+phase table against the plan's figures.
+
 ## Dashboard
 
 Route `/`

@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { MuscleVolume } from "@shared/volumeMap";
+import { Link } from "wouter";
+import { ALL_DAY_KEYS } from "@shared/planVariant";
 import { PhaseBanner, type TrainingPhase } from "@/components/PhaseBanner";
 
 type VolumeResponse = {
@@ -196,13 +198,6 @@ export default function Volume() {
     return acc;
   }, {});
 
-  const dayKeys = Object.keys(data.setsByDay).sort((a, b) => {
-    // Put unassigned last
-    if (a === "(unassigned)") return 1;
-    if (b === "(unassigned)") return -1;
-    return a.localeCompare(b);
-  });
-
   // Per-day × per-muscle breakdown, derived from the same contributor data that
   // feeds the weekly table. Each contributor carries its day template and credit
   // (1.0× direct / 0.5× indirect), so we can re-bucket by day without a server
@@ -232,18 +227,10 @@ export default function Volume() {
     }
   }
 
-  // Preferred reading order: the training week as the user thinks of it.
-  const DAY_ORDER = ["Upper A", "Upper B", "Lower A", "Lower B", "Saturday"];
-  const orderedDays = Object.keys(byDayMuscle).sort((a, b) => {
-    if (a === "(unassigned)") return 1;
-    if (b === "(unassigned)") return -1;
-    const ia = DAY_ORDER.indexOf(a);
-    const ib = DAY_ORDER.indexOf(b);
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
-    return a.localeCompare(b);
-  });
+  // The training week in order (Mon..Sat, or Day 1..Day 6), anything unassigned last.
+  const rank = (d: string) => { const i = ALL_DAY_KEYS.indexOf(d); return i === -1 ? ALL_DAY_KEYS.length : i; };
+  const orderedDays = Array.from(new Set([...Object.keys(data.setsByDay), ...Object.keys(byDayMuscle)]))
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 
   // Match the weekly table's number formatting: integers stay clean, indirect
   // half-sets show a single decimal.
@@ -467,38 +454,6 @@ export default function Volume() {
         </CardContent>
       </Card>
 
-      {/* Sets per day */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Sets per day</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {dayKeys.map((day) => {
-              const eff = data.setsByDay[day];
-              const base = data.setsByDayBaseline?.[day];
-              const showBaseline = base !== undefined && base !== eff;
-              return (
-                <div
-                  key={day}
-                  className="flex items-baseline justify-between rounded-md border border-border px-3 py-2"
-                >
-                  <span className="text-sm font-medium">{day}</span>
-                  <span className="text-sm tabular-nums">
-                    {eff} sets
-                    {showBaseline && (
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        (baseline {base})
-                      </span>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Per-day muscle breakdown */}
       <Card>
         <CardHeader>
@@ -508,17 +463,18 @@ export default function Volume() {
           <p className="text-xs text-muted-foreground">
             Direct + indirect sets each muscle group sees per workout. The faint
             split shows direct + indirect (0.5×) where they differ.
+            {!data.setsAsWritten && <> The number beside each day is its actual sets this phase; <Link href="/training" className="text-primary hover:underline">Training Program</Link> has every phase.</>}
           </p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {orderedDays.map((day) => {
               const cells = data.volume
                 .map((m) => byDayMuscle[day]?.[m.muscle])
                 .filter((c): c is DayCell => !!c);
-              // Header shows the actual sets performed that day (matches the
-              // "Sets per day" card). The per-muscle rows below are direct +
+              // Header shows the actual sets performed that day. The per-muscle rows below are direct +
               // indirect credit, so they intentionally sum to more than this —
               // one set can hit several muscles. Don't sum the rows here.
               const daySets = data.setsByDay[day] ?? 0;
+              const fullSets = data.setsByDayBaseline?.[day];
               return (
                 <div
                   key={day}
@@ -528,7 +484,7 @@ export default function Volume() {
                   <div className="flex items-baseline justify-between border-b border-border px-3 py-2">
                     <span className="text-sm font-semibold">{day}</span>
                     <span className="text-xs tabular-nums text-muted-foreground">
-                      {fmt(daySets)} sets
+                      {fmt(daySets)} sets{fullSets !== undefined && fullSets !== daySets && ` (full ${fmt(fullSets)})`}
                     </span>
                   </div>
                   {cells.length === 0 ? (

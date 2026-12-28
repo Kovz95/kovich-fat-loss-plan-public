@@ -41,7 +41,7 @@ export const NAV_ENTRIES: NavEntry[] = [
     id: "plan", label: "The Plan", section: "plan", href: "/plan",
     tabs: [
       { href: "/plan", label: "Overview" },
-      { href: "/tables", label: "Full Tables" },
+      { href: "/tables", label: "Phase Table" },
       { href: "/loops", label: "Build Cycles" },
     ],
   },
