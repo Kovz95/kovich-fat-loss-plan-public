@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import { Pencil, Trash2, Check, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { PhaseTransition } from "@shared/schema";
-import { DEXA_MILESTONES, BASELINE, FUTURE_MILESTONES, ffmiFromFfm, VERSION } from "@/lib/planData";
+import { DEXA_MILESTONES, BASELINE, CUT_ARC_END_WEEK, ffmiFromFfm, VERSION } from "@/lib/planData";
 import { localTodayISO, programWeek } from "@/lib/progress";
 import { dexaProblem } from "@shared/limits";
 import { useProgramStart, fmtDay } from "@/hooks/use-program-start";
@@ -22,9 +22,10 @@ import { ComposedChart, Line, Scatter, XAxis, YAxis, Tooltip, Legend, Responsive
 
 // Predicted milestone for a week: exact match, else the nearest milestone at or before it.
 function predictedFor(week: number) {
-  const all = [...DEXA_MILESTONES, ...FUTURE_MILESTONES].sort((a, b) => a.week - b.week);
-  return all.find(m => m.week === week) ?? [...all].reverse().find(m => m.week <= week) ?? null;
+  return DEXA_MILESTONES.find(m => m.week === week) ?? [...DEXA_MILESTONES].reverse().find(m => m.week <= week) ?? null;
 }
+// First scan of the build cycles: the one after the reverse diet.
+const firstBuildScan = DEXA_MILESTONES.find(m => m.week > CUT_ARC_END_WEEK);
 // Protocol "FFM loss budget": DEXA FFM more than 5 lb below the modelled end FFM.
 const FFM_BUDGET_LB = 5;
 
@@ -176,36 +177,28 @@ export default function Dexa() {
             <table className="w-full text-sm tabular-nums">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground border-b border-border">
-                  <th className="py-2 pr-3">Wk</th><th className="pr-3">Milestone</th><th className="pr-3">Date</th><th className="pr-3">Weight</th><th className="pr-3">BF%</th><th className="pr-3">FFM</th><th className="pr-3">FFMI</th><th className="pr-3">Retention</th>
+                  <th className="py-2 pr-3">Wk</th><th className="pr-3">Milestone</th><th className="pr-3">Date</th><th className="pr-3">Weight</th><th className="pr-3">BF%</th><th className="pr-3">FFM</th><th className="pr-3">FFMI raw / adj.</th><th className="pr-3">Retention</th>
                 </tr>
               </thead>
               <tbody>
-                {DEXA_MILESTONES.filter(m => m.week < FUTURE_MILESTONES[0].week).map(m => (
-                  <tr key={m.week} className="border-b border-border last:border-0">
-                    <td className="py-2 pr-3">{m.week}</td>
-                    <td className="pr-3">{m.label}</td>
-                    <td className="pr-3 text-muted-foreground">{m.week <= 0 ? `by ${milestoneDate(0)}` : milestoneDate(m.week)}</td>
-                    <td className="pr-3">{m.weight.toFixed(1)}</td>
-                    <td className="pr-3">{m.bf.toFixed(1)}%</td>
-                    <td className="pr-3">{m.ffm.toFixed(1)}</td>
-                    <td className="pr-3">{ffmiFromFfm(m.ffm).adjusted.toFixed(1)}</td>
-                    <td className="pr-3">{((m.ffm / BASELINE.ffmLb) * 100).toFixed(1)}%</td>
-                  </tr>
-                ))}
-                <tr className="border-b border-border bg-muted/30">
-                  <td colSpan={8} className="py-1.5 px-3 text-xs uppercase tracking-wider text-muted-foreground">Then the three build cycles (each gated on labs)</td>
-                </tr>
-                {FUTURE_MILESTONES.map(m => (
-                  <tr key={m.week} className="border-b border-border last:border-0 text-muted-foreground">
-                    <td className="py-2 pr-3">{m.week}</td>
-                    <td className="pr-3">{m.label}</td>
-                    <td className="pr-3">{milestoneDate(m.week)}</td>
-                    <td className="pr-3">{m.weight.toFixed(1)}</td>
-                    <td className="pr-3">{m.bf.toFixed(1)}%</td>
-                    <td className="pr-3">{m.ffm.toFixed(1)}</td>
-                    <td className="pr-3">{ffmiFromFfm(m.ffm).adjusted.toFixed(1)}</td>
-                    <td className="pr-3">{((m.ffm / BASELINE.ffmLb) * 100).toFixed(1)}%</td>
-                  </tr>
+                {DEXA_MILESTONES.map(m => (
+                  <Fragment key={m.week}>
+                    {m === firstBuildScan && (
+                      <tr className="border-b border-border bg-muted/30">
+                        <td colSpan={8} className="py-1.5 px-3 text-xs uppercase tracking-wider text-muted-foreground">Then the three build cycles (each gated on labs)</td>
+                      </tr>
+                    )}
+                    <tr className="border-b border-border last:border-0">
+                      <td className="py-2 pr-3">{m.week}</td>
+                      <td className="pr-3">{m.label}</td>
+                      <td className="pr-3 text-muted-foreground">{m.week <= 0 ? `by ${milestoneDate(0)}` : milestoneDate(m.week)}</td>
+                      <td className="pr-3">{m.weight.toFixed(1)}</td>
+                      <td className="pr-3">{m.bf.toFixed(1)}%</td>
+                      <td className="pr-3">{m.ffm.toFixed(1)}</td>
+                      <td className="pr-3 whitespace-nowrap">{ffmiFromFfm(m.ffm).raw.toFixed(1)} <span className="text-muted-foreground">/ {ffmiFromFfm(m.ffm).adjusted.toFixed(1)}</span></td>
+                      <td className="pr-3">{((m.ffm / BASELINE.ffmLb) * 100).toFixed(1)}%</td>
+                    </tr>
+                  </Fragment>
                 ))}
               </tbody>
             </table>

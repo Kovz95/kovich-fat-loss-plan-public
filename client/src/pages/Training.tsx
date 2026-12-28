@@ -16,6 +16,7 @@ import {
   countsTowardVolume,
   VARIANT_META,
 } from "@shared/planVariant";
+import { cn } from "@/lib/utils";
 import { repsText } from "@/components/workout/units";
 
 // /api/exercises returns `prescribedSets` already scaled to the ACTIVE phase and
@@ -40,6 +41,10 @@ const SATURDAY_NOTE_BY_TYPE: Record<string, string> = {
   reverse:
     "Volume climbs back toward and past baseline as calories are added. Ease in over the first two weeks.",
   deload: "Minimum volume. Cut load and stop well short of failure.",
+};
+
+const PHASE_KIND_LABEL: Record<string, string> = {
+  accumulation: "Builds", maintenance: "Maintenance and gates", intensification: "Cuts and mini-cuts", reverse: "Reverse diet", deload: "Deload",
 };
 
 type PhaseListResponse = {
@@ -125,6 +130,13 @@ export default function Training() {
       return (a.sortOrder ?? 9999) - (b.sortOrder ?? 9999);
     });
   }
+
+  // Sets on one day, or on main lifts: the full prescription, or one phase's allocation.
+  const setDays = DAY_ORDER.filter((d) => exercisesByDay[d]?.length);
+  const setsOn = (day: string, alloc?: Record<number, number>) =>
+    (exercisesByDay[day] ?? []).filter(countsTowardVolume).reduce((n, e) => n + (alloc ? alloc[e.id] ?? 0 : baseSets(e)), 0);
+  const mainSets = (alloc?: Record<number, number>) =>
+    liveExercises.filter((e) => e.isMainLift).reduce((n, e) => n + (alloc ? alloc[e.id] ?? 0 : baseSets(e)), 0);
 
   // Build the weekly-split rows from live DB. Lift days come from exercisesByDay;
   // Wednesday Z2 and Sunday rest are non-lift placeholders that don't live in the
@@ -237,85 +249,64 @@ export default function Training() {
       {phases.length > 0 && !isCoach && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Sets per day by training block</CardTitle>
+            <CardTitle className="text-base">Sets per day by phase</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="mb-3 text-xs text-muted-foreground">
-              Allocated set counts per phase. Weekly totals land exactly on each phase's set target; main lifts are shielded from the cut and every muscle is held at or above its maintenance volume. Baseline (100%) is your build-phase prescription.
+              Hard sets on each day in every phase, using the same rules as the tracker. The first row is the full build-phase prescription. In a cut the main lifts are shielded, and every muscle stays at or above its maintenance volume.
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-sm tabular-nums" data-testid="table-sets-per-day">
                 <thead>
-                  <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="py-2 pr-3">Day</th>
-                    {phases.map((p) => (
-                      <th key={p.id} className="py-2 pr-3">
-                        {p.name}
-                        <div className="text-[10px] normal-case font-normal">
-                          {Math.round(p.setMultiplier * 100)}% · RPE {p.rpeTarget}
-                        </div>
-                      </th>
-                    ))}
+                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                    <th className="sticky left-0 bg-card py-2 pr-4 font-medium">Phase</th>
+                    {setDays.map((d) => <th key={d} className="px-3 py-2 text-right font-medium">{dayLabel(d, variant)}</th>)}
+                    <th className="px-3 py-2 text-right font-medium">Total / wk</th>
+                    <th className="px-3 py-2 text-right font-medium">Main lifts</th>
+                    <th className="px-3 py-2 text-right font-medium">Volume</th>
+                    <th className="px-3 py-2 text-right font-medium">RPE</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {DAY_ORDER.filter((d) => exercisesByDay[d]?.length).map((day) => {
-                    const dayExs = exercisesByDay[day] || [];
-                    const baseline = dayExs.reduce((s, e) => s + baseSets(e), 0);
+                  <tr className="border-b border-border bg-muted/30">
+                    <td className="sticky left-0 bg-card py-2 pr-4 font-medium whitespace-nowrap">Full prescription</td>
+                    {setDays.map((d) => <td key={d} className="px-3 text-right">{setsOn(d)}</td>)}
+                    <td className="px-3 text-right font-semibold">{baselineTotal}</td>
+                    <td className="px-3 text-right text-muted-foreground">{mainSets()}</td>
+                    <td className="px-3 text-right text-muted-foreground">100%</td>
+                    <td className="px-3 text-right text-muted-foreground">—</td>
+                  </tr>
+                  {phases.map((p) => {
+                    const alloc = allocByPhase[p.id];
+                    const now = p.id === phaseData?.activePhaseId;
                     return (
-                      <tr key={day} className="border-b border-border/50">
-                        <td className="py-2 pr-3 font-medium">{dayLabel(day, variant)}</td>
-                        {phases.map((p) => {
-                          const alloc = allocByPhase[p.id];
-                          const effective = dayExs.reduce(
-                            (s, e) => s + (alloc?.[e.id] ?? 0),
-                            0,
-                          );
-                          const delta = effective - baseline;
+                      <tr key={p.id} className={cn("border-b border-border last:border-0", now && "bg-primary/5")}>
+                        <td className="sticky left-0 bg-card py-2 pr-4 font-medium whitespace-nowrap">
+                          {p.name}{now && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-primary">now</span>}
+                        </td>
+                        {setDays.map((d) => {
+                          const n = setsOn(d, alloc), diff = n - setsOn(d);
                           return (
-                            <td key={p.id} className="py-2 pr-3 tabular-nums">
-                              <span className="font-medium">{effective}</span>{" "}
-                              <span className="text-xs text-muted-foreground">
-                                ({delta >= 0 ? "+" : ""}
-                                {delta})
-                              </span>
+                            <td key={d} className="px-3 text-right whitespace-nowrap">
+                              {n}{diff !== 0 && <span className="ml-1 text-xs text-muted-foreground">({diff > 0 ? "+" : "−"}{Math.abs(diff)})</span>}
                             </td>
                           );
                         })}
+                        <td className="px-3 text-right font-semibold">{liveExercises.reduce((n, e) => n + (alloc?.[e.id] ?? 0), 0)}</td>
+                        <td className="px-3 text-right text-muted-foreground">{mainSets(alloc)}</td>
+                        <td className="px-3 text-right text-muted-foreground">{Math.round(p.setMultiplier * 100)}%</td>
+                        <td className="px-3 text-right text-muted-foreground whitespace-nowrap">{p.rpeTarget ?? "—"}</td>
                       </tr>
                     );
                   })}
-                  <tr className="font-semibold">
-                    <td className="py-2 pr-3">Total / wk</td>
-                    {phases.map((p) => {
-                      const alloc = allocByPhase[p.id];
-                      const total = liveExercises.reduce(
-                        (s, e) => s + (alloc?.[e.id] ?? 0),
-                        0,
-                      );
-                      return (
-                        <td key={p.id} className="py-2 pr-3 tabular-nums">
-                          {total}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                  <tr className="text-xs text-muted-foreground">
-                    <td className="py-2 pr-3">Main-lift sets</td>
-                    {phases.map((p) => {
-                      const alloc = allocByPhase[p.id];
-                      const mainSets = liveExercises
-                        .filter((e) => e.isMainLift)
-                        .reduce((s, e) => s + (alloc?.[e.id] ?? 0), 0);
-                      return (
-                        <td key={p.id} className="py-2 pr-3 tabular-nums">
-                          {mainSets}
-                        </td>
-                      );
-                    })}
-                  </tr>
                 </tbody>
               </table>
+            </div>
+            <div className="mt-4 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+              <p><strong className="text-foreground">Saturday</strong> is isolation only: no compounds, so it does not add to the fatigue of the other four days. How to use it depends on the kind of phase:</p>
+              {Object.entries(SATURDAY_NOTE_BY_TYPE).filter(([t]) => phases.some((p) => p.type === t)).map(([t, note]) => (
+                <p key={t}><strong className="text-foreground">{PHASE_KIND_LABEL[t] ?? t}:</strong> {note}</p>
+              ))}
             </div>
           </CardContent>
         </Card>
@@ -351,42 +342,6 @@ export default function Training() {
           </div>
         </CardContent>
       </Card>
-
-      {!isCoach && <Card>
-        <CardHeader><CardTitle className="text-base">Saturday volume by phase</CardTitle></CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                  <th className="py-2 pr-3">Phase</th>
-                  <th className="py-2 pr-3">Sets</th>
-                  <th className="py-2 pr-3">RPE</th>
-                  <th className="py-2">Notes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {phases.map(p => {
-                  const alloc = allocByPhase[p.id];
-                  const satSets = (exercisesByDay["Sat"] || []).reduce(
-                    (s, e) => s + (alloc?.[e.id] ?? 0),
-                    0,
-                  );
-                  return (
-                    <tr key={p.id} className="border-b border-border/50">
-                      <td className="py-2 pr-3 font-medium">{p.name}</td>
-                      <td className="py-2 pr-3 tabular-nums">{satSets} sets</td>
-                      <td className="py-2 pr-3">{p.rpeTarget ?? "—"}</td>
-                      <td className="py-2 text-muted-foreground">{SATURDAY_NOTE_BY_TYPE[p.type] ?? ""}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground leading-relaxed">Saturday is isolation only — no compounds, no overlap with Mon/Tue/Thu/Fri CNS demand. Sets and RPE are read live from the active phase table and the shared allocator, not from a hardcoded list, so this can't drift from what the tracker prescribes.</p>
-        </CardContent>
-      </Card>}
 
       <Card>
         <CardHeader><CardTitle className="text-base">Progression rules</CardTitle></CardHeader>

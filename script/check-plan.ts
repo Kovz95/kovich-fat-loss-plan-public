@@ -8,7 +8,7 @@
  */
 import fs from "node:fs";
 import {
-  PHASES, MACROS, DAY_TYPES, DEXA_MILESTONES, FUTURE_MILESTONES, CAFFEINE_PROTOCOL,
+  PHASES, MACROS, DAY_TYPES, DEXA_MILESTONES, CAFFEINE_PROTOCOL,
   BW_TRAJECTORY, BASELINE, TARGET, WEEKLY_SET_TARGETS, SET_TARGET_MULTIPLIERS,
   CURRENT_CUT_PHASES, LOOP_SUBPHASES, LOOP_ARCHITECTURE,
 } from "../client/src/lib/planData";
@@ -113,7 +113,7 @@ for (const [i, p] of PHASES.entries()) {
   if (!near(implied, p.endLb, 0.6)) warn("weight", `${p.name}: ${start} + ${p.paceLbWk}×${wks} wk = ${implied.toFixed(1)} vs end ${p.endLb}`);
   const traj = BW_TRAJECTORY[p.weekEnd - 1];
   if (traj != null && !near(traj, p.endLb, 0.15)) fail("weight", `${p.name}: trajectory at Wk ${p.weekEnd} = ${traj} vs phase end ${p.endLb}`);
-  const ms = [...DEXA_MILESTONES, ...FUTURE_MILESTONES].find(d => d.week === p.weekEnd);
+  const ms = DEXA_MILESTONES.find(d => d.week === p.weekEnd);
   if (!ms) warn("dexa", `${p.name}: no DEXA milestone at Wk ${p.weekEnd}`);
   else {
     if (!near(ms.weight, p.endLb, 0.05)) fail("dexa", `${p.name}: DEXA weight ${ms.weight} vs phase end ${p.endLb}`);
@@ -123,7 +123,7 @@ for (const [i, p] of PHASES.entries()) {
   const ffmCalc = p.endLb * (1 - p.endBfPct / 100);
   if (!near(ffmCalc, p.endFfmLb, 0.35)) warn("bodycomp", `${p.name}: ${p.endLb} lb × (1−${p.endBfPct}%) = ${ffmCalc.toFixed(1)} FFM vs ${p.endFfmLb}`);
   const loop = [...CURRENT_CUT_PHASES, ...LOOP_SUBPHASES].find((l: any) => l.phase === p.name) as any;
-  if (!loop) warn("loops", `${p.name}: missing from Plan Overview timeline`);
+  if (!loop) warn("loops", `${p.name}: missing from the plan timeline`);
   else {
     if (!near(loop.endW, p.endLb, 0.05) || !near(loop.endBf, p.endBfPct, 0.05) || !near(loop.ffm, p.endFfmLb, 0.05)) fail("loops", `${p.name}: timeline ${loop.endW} lb/${loop.endBf}%/${loop.ffm} vs phase ${p.endLb}/${p.endBfPct}/${p.endFfmLb}`);
     if (loop.kcal !== p.kcal) fail("loops", `${p.name}: timeline kcal ${loop.kcal} vs ${p.kcal}`);
@@ -144,16 +144,16 @@ if (TARGET.cutBottomWeight !== cutD.endLb || TARGET.cutBottomWeek !== cutD.weekE
 const rev = PHASES.find(p => p.id === "reverse")!;
 if (TARGET.postReverseWeight !== rev.endLb || TARGET.postReverseBf !== rev.endBfPct) fail("target", `TARGET post-reverse ${TARGET.postReverseWeight}/${TARGET.postReverseBf} vs ${rev.endLb}/${rev.endBfPct}`);
 
-// protocol tables (Full Tables page) — v1 realistic must equal PHASES
+// protocol tables (Phase Table page) — v1 realistic must equal PHASES
 const v1 = (PROTOCOL_TABLES as any).versions.find((v: any) => v.id === "v1");
 for (const p of PHASES) {
   const t = v1?.phases.find((x: any) => x.name === p.name);
-  if (!t) { fail("tables", `${p.name}: missing from Full Tables v1`); continue; }
-  if (t.startWeek !== p.weekStart || t.endWeek !== p.weekEnd) fail("tables", `${p.name}: Full Tables weeks ${t.startWeek}-${t.endWeek}`);
-  if (!near(t.endLb, p.endLb, 0.05)) fail("tables", `${p.name}: Full Tables end ${t.endLb} vs ${p.endLb}`);
-  if (t.tdee != null && t.tdee !== p.tdee) fail("tables", `${p.name}: Full Tables TDEE ${t.tdee} vs ${p.tdee}`);
+  if (!t) { fail("tables", `${p.name}: missing from Phase Table v1`); continue; }
+  if (t.startWeek !== p.weekStart || t.endWeek !== p.weekEnd) fail("tables", `${p.name}: Phase Table weeks ${t.startWeek}-${t.endWeek}`);
+  if (!near(t.endLb, p.endLb, 0.05)) fail("tables", `${p.name}: Phase Table end ${t.endLb} vs ${p.endLb}`);
+  if (t.tdee != null && t.tdee !== p.tdee) fail("tables", `${p.name}: Phase Table TDEE ${t.tdee} vs ${p.tdee}`);
   const d = (PROTOCOL_TABLES as any).deficits.find((x: any) => x.phase === p.name);
-  if (d && d.deficit !== p.tdee - (p.kcal ?? p.tdee)) fail("tables", `${p.name}: Full Tables deficit ${d.deficit} vs ${p.tdee - (p.kcal ?? 0)}`);
+  if (d && d.deficit !== p.tdee - (p.kcal ?? p.tdee)) fail("tables", `${p.name}: Phase Table deficit ${d.deficit} vs ${p.tdee - (p.kcal ?? 0)}`);
 }
 
 // ------------------------------------------------------------ training volume
