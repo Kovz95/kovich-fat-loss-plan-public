@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, RequestHandler } from "express";
 import type { Server } from 'node:http';
 import { storage, sqlite } from "./storage";
 import { snapshotToTemp } from "./backup";
@@ -33,7 +33,21 @@ function toCsv(rows: any[], columns: string[]): string {
   return header + "\n" + body + "\n";
 }
 
+// Answers 404 with a readable message when the row in the address is gone, so a stale
+// tab or a second device is told, rather than getting a success that did nothing.
+const mustExist = (what: string, find: (id: number) => unknown, param = "id"): RequestHandler<any> => (req, res, next) => {
+  const id = Number(req.params[param]);
+  if (Number.isInteger(id) && find(id)) return next();
+  res.status(404).json({ message: `This ${what} no longer exists. It may have been deleted in another tab or on another device.` });
+};
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
+  const exerciseExists = mustExist("exercise", (id) => storage.getExerciseById(id));
+  const sessionExists = mustExist("workout session", (id) => storage.getWorkoutSessionById(id));
+  const setExists = mustExist("set", (id) => storage.getSetLogById(id));
+  const templateExists = mustExist("template", (id) => storage.getWorkoutTemplateById(id));
+  const phaseExists = mustExist("training phase", (id) => storage.getTrainingPhaseById(id));
+
   // Daily logs
   app.get("/api/daily-logs", (_req, res) => {
     res.json(storage.getDailyLogs());
@@ -330,12 +344,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
     res.json(storage.createTrainingPhase(parsed.data));
   });
-  app.patch("/api/training-phases/:id", (req, res) => {
+  app.patch("/api/training-phases/:id", phaseExists, (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).json({ error: "bad id" });
     res.json(storage.updateTrainingPhase(id, req.body));
   });
-  app.delete("/api/training-phases/:id", (req, res) => {
+  app.delete("/api/training-phases/:id", phaseExists, (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isFinite(id)) return res.status(400).json({ error: "bad id" });
     storage.deleteTrainingPhase(id);
@@ -405,7 +419,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       return res.status(500).json({ error: msg });
     }
   });
-  app.patch("/api/exercises/:id", (req, res) => {
+  app.patch("/api/exercises/:id", exerciseExists, (req, res) => {
     res.json(storage.updateExercise(parseInt(req.params.id), req.body));
   });
   // ---- Plan variant (standard | recovery | coach) ----
@@ -431,18 +445,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
     res.json({ active: storage.setActivePlanVariant(v) });
   });
-  app.delete("/api/exercises/:id", (req, res) => {
+  app.delete("/api/exercises/:id", exerciseExists, (req, res) => {
     storage.deleteExercise(parseInt(req.params.id));
     res.json({ ok: true });
   });
-  app.get("/api/exercises/:id/suggest", (req, res) => {
+  app.get("/api/exercises/:id/suggest", exerciseExists, (req, res) => {
     const session = parseInt(String(req.query.session ?? ""), 10);
     res.json(storage.suggestNextWeight(parseInt(req.params.id), Number.isFinite(session) ? session : undefined));
   });
-  app.get("/api/exercises/:id/progression", (req, res) => {
+  app.get("/api/exercises/:id/progression", exerciseExists, (req, res) => {
     res.json(storage.getExerciseProgression(parseInt(req.params.id)));
   });
-  app.get("/api/exercises/:id/history", (req, res) => {
+  app.get("/api/exercises/:id/history", exerciseExists, (req, res) => {
     const limit = parseInt((req.query.limit as string) || "30");
     res.json(storage.getLastWorkingSetsForExercise(parseInt(req.params.id), limit));
   });
@@ -688,7 +702,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/workout-sessions", (_req, res) => {
     res.json(storage.getWorkoutSessions());
   });
-  app.get("/api/workout-sessions/:id", (req, res) => {
+  app.get("/api/workout-sessions/:id", sessionExists, (req, res) => {
     const s = storage.getWorkoutSessionById(parseInt(req.params.id));
     if (!s) return res.status(404).json({ error: "Not found" });
     const sets = storage.getSetLogsBySession(s.id);
@@ -701,12 +715,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (problem) return res.status(400).json({ message: problem });
     res.json(storage.createWorkoutSession(parsed.data));
   });
-  app.patch("/api/workout-sessions/:id", (req, res) => {
+  app.patch("/api/workout-sessions/:id", sessionExists, (req, res) => {
     const problem = "date" in (req.body ?? {}) && !isRealDate(req.body.date) ? "Pick a valid date." : rangeProblem("session", req.body ?? {});
     if (problem) return res.status(400).json({ message: problem });
     res.json(storage.updateWorkoutSession(parseInt(req.params.id), req.body));
   });
-  app.delete("/api/workout-sessions/:id", (req, res) => {
+  app.delete("/api/workout-sessions/:id", sessionExists, (req, res) => {
     storage.deleteWorkoutSession(parseInt(req.params.id));
     res.json({ ok: true });
   });
@@ -721,25 +735,25 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
     const problem = rangeProblem("set", parsed.data);
     if (problem) return res.status(400).json({ message: problem });
-    // Validate FK references explicitly so we return a clean 400 instead of a raw SQLite 500.
+    // Validate FK references explicitly so we return a clean 404 instead of a raw SQLite 500.
     // This typically happens when the client posts to a stale sessionId (e.g. session was deleted
     // in another tab) — surface a friendly error so the UI can show a toast and refresh.
     const sess = storage.getWorkoutSessionById(parsed.data.sessionId);
-    if (!sess) return res.status(400).json({ message: "Session no longer exists. Refresh and try again." });
+    if (!sess) return res.status(404).json({ message: "This workout session no longer exists. It may have been deleted in another tab or on another device." });
     const ex = storage.getExerciseById(parsed.data.exerciseId);
-    if (!ex) return res.status(400).json({ message: "Exercise not found." });
+    if (!ex) return res.status(404).json({ message: "This exercise no longer exists." });
     try {
       res.json(storage.createSetLog(parsed.data));
     } catch (e: any) {
       res.status(400).json({ message: e?.message ?? "Failed to save set" });
     }
   });
-  app.patch("/api/set-logs/:id", (req, res) => {
+  app.patch("/api/set-logs/:id", setExists, (req, res) => {
     const problem = rangeProblem("set", req.body ?? {});
     if (problem) return res.status(400).json({ message: problem });
     res.json(storage.updateSetLog(parseInt(req.params.id), req.body));
   });
-  app.delete("/api/set-logs/:id", (req, res) => {
+  app.delete("/api/set-logs/:id", setExists, (req, res) => {
     storage.deleteSetLog(parseInt(req.params.id));
     res.json({ ok: true });
   });
@@ -748,7 +762,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/workout-templates", (_req, res) => {
     res.json(storage.getWorkoutTemplates());
   });
-  app.get("/api/workout-templates/:id", (req, res) => {
+  app.get("/api/workout-templates/:id", templateExists, (req, res) => {
     const t = storage.getWorkoutTemplateById(parseInt(req.params.id));
     if (!t) return res.status(404).json({ error: "Not found" });
     res.json(t);
@@ -758,15 +772,15 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
     res.json(storage.createWorkoutTemplate(parsed.data));
   });
-  app.patch("/api/workout-templates/:id", (req, res) => {
+  app.patch("/api/workout-templates/:id", templateExists, (req, res) => {
     res.json(storage.updateWorkoutTemplate(parseInt(req.params.id), req.body));
   });
-  app.delete("/api/workout-templates/:id", (req, res) => {
+  app.delete("/api/workout-templates/:id", templateExists, (req, res) => {
     storage.deleteWorkoutTemplate(parseInt(req.params.id));
     res.json({ ok: true });
   });
   // Save an existing session as a new template
-  app.post("/api/workout-templates/from-session/:sessionId", (req, res) => {
+  app.post("/api/workout-templates/from-session/:sessionId", mustExist("workout session", (id) => storage.getWorkoutSessionById(id), "sessionId"), (req, res) => {
     const { name, description } = req.body || {};
     if (!name) return res.status(400).json({ error: "name required" });
     try {
@@ -777,7 +791,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
   // Apply a template: create new session for given date+dayTemplate, no sets yet
-  app.post("/api/workout-templates/:id/apply", (req, res) => {
+  app.post("/api/workout-templates/:id/apply", templateExists, (req, res) => {
     const tmpl = storage.getWorkoutTemplateById(parseInt(req.params.id));
     if (!tmpl) return res.status(404).json({ error: "Template not found" });
     const { date } = req.body || {};

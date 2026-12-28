@@ -12,6 +12,7 @@
 // A calorie is ~3500 kcal/lb of body-mass change (standard energy-balance figure).
 
 import { BASELINE } from "./planData";
+import { addDaysISO } from "@shared/phaseSchedule";
 
 const KCAL_PER_LB = 3500;
 const ACTIVITY_FACTOR = 1.55; // matches the plan's Mifflin × 1.55 TDEE basis
@@ -94,9 +95,8 @@ export function empiricalTdee(
 
   // Window start = the earliest weigh-in within windowDays before asOfDate.
   const end = withWeight[withWeight.length - 1];
-  const cutoff = new Date(asOfDate);
-  cutoff.setDate(cutoff.getDate() - windowDays);
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  // Calendar maths, so the window stays the same length when the clocks change inside it.
+  const cutoffStr = addDaysISO(asOfDate, -windowDays);
   const windowWeights = withWeight.filter(l => l.date >= cutoffStr);
   if (windowWeights.length < 2) return null;
   const start = windowWeights[0];

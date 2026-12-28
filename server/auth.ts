@@ -92,6 +92,7 @@ export function setupAuth(app: Express) {
   const password = process.env.APP_PASSWORD;
   if (!password) {
     console.warn("[auth] APP_PASSWORD is not set — the app is open to anyone who can reach it.");
+    app.get("/api/auth", (_req, res) => { res.json({ passwordOn: false }); });
     return;
   }
   const secret = secretFor(password);
@@ -135,6 +136,9 @@ export function setupAuth(app: Express) {
     if (req.method === "GET") return res.type("html").send(LOGIN_PAGE);
     return res.status(401).end();
   });
+
+  // Behind the gate: tells the menu to show "Sign out".
+  app.get("/api/auth", (_req, res) => { res.json({ passwordOn: true }); });
 
   console.log("[auth] Password protection is ON.");
 }

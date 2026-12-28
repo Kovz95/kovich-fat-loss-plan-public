@@ -89,6 +89,8 @@ app.use((req, res, next) => {
   registerIntegrationRoutes(app);
   await registerRoutes(httpServer, app);
   scheduleBackups(sqlite);
+  // An address no route handles: say so, instead of answering with the app's web page.
+  app.use("/api", (req, res) => { res.status(404).json({ message: `No such address: ${req.method} ${req.originalUrl.split("?")[0]}` }); });
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
