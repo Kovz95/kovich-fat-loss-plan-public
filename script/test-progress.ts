@@ -9,6 +9,8 @@
 import type { DailyLog } from "../shared/schema";
 import { PHASE_CONSTS } from "../client/src/lib/dailyTarget";
 import { evaluatePace, programWeek, trendWeights, trendRate, dayTarget, addDaysISO, empiricalRows } from "../client/src/lib/progress";
+import { cycledDays } from "../client/src/lib/dailyTarget";
+import { phaseObserved } from "../client/src/lib/progress";
 import { empiricalTdee } from "../client/src/lib/tdeeEstimate";
 import { evaluateAlerts } from "../client/src/lib/alerts";
 import { caffeineCeilingMg, PHASES } from "../client/src/lib/planData";
@@ -176,6 +178,36 @@ check("profile weight kg -> lb, nonsense rejected", Math.abs((profileWeightLb(94
   check("weight switch: Withings chosen", pickValue({ withings: { morningWeight: 207.4 }, whoop: { morningWeight: 210 } }, "morningWeight", { steps: "oura", weight: "withings" })?.value === 207.4);
 }
 check("integer fields rounded, weight to 0.1", roundField("hrv", 62.4) === 62 && roundField("morningWeight", 190.04) === 190);
+
+{
+  // Known truth: eat 2,200 and lose exactly r lb/wk, so maintenance is 2,200 + 500r.
+  const logs = (r: number) => Array.from({ length: 42 }, (_, i) => ({ date: addDaysISO("2026-11-01", i), week: null, morningWeight: 200 - (r * i) / 7, kcal: 2200 })) as unknown as DailyLog[];
+  for (const r of [0.5, 1.05, 1.5]) {
+    for (const days of [14, 21, 28]) {
+      const o = phaseObserved(logs(r), addDaysISO("2026-12-12", 1 - days), "2026-12-12");
+      check(`a true ${r} lb/wk loss reads as ${r} after ${days} days in a phase`, Math.abs((o.actualRate ?? 9) + r) < 0.011);
+      check(`and maintenance as ${2200 + 500 * r}`, Math.abs((o.observedTdee ?? 0) - (2200 + 500 * r)) <= 1);
+    }
+  }
+  const gaps = logs(1.05).filter((_, i) => i % 5 !== 2);
+  check("missed days do not change the measured rate", Math.abs((phaseObserved(gaps, "2026-11-15", "2026-12-12").actualRate ?? 9) + 1.05) < 0.011);
+}
+{
+  for (const p of PHASE_CONSTS) for (const [w, over] of [[205, 150], [198, 70], [170, 0], [230, 300]]) {
+    const days = cycledDays(p, p.wkAvg + over, 10 * (w / 2.20462) + 1174.75 - 150, w);
+    const n = days.reduce((a, d) => a + d.n, 0), avg = days.reduce((a, d) => a + d.kcal * d.n, 0) / n;
+    if (Math.abs(avg - (p.wkAvg + over)) > 5) check(`${p.name} at ${w} lb: days average ${avg.toFixed(0)}, target ${p.wkAvg + over}`, false);
+    if (days.some(d => d.f < 0.4 * w - 0.5)) check(`${p.name} at ${w} lb: fat target under the app's own 0.40 g/lb floor`, false);
+    if (days.some(d => Math.abs(4 * d.p + 4 * d.c + 9 * d.f - d.kcal) > 3)) check(`${p.name} at ${w} lb: macros do not add up to the calories`, false);
+  }
+  check("day targets average the weekly target, clear the fat floor and add up, in all 18 phases", failures === 0);
+}
+{
+  // Drifting through a gate must not raise a pace warning once the next cut has begun.
+  const logs = Array.from({ length: 56 }, (_, i) => { const date = addDaysISO("2026-11-02", i); return { date, week: programWeek(date, "2026-06-01"), morningWeight: 205 - i * 0.17, kcal: 2200, fatG: 90, proteinG: 200 }; }) as unknown as DailyLog[];
+  check("last phase's pace is not judged in this one", !evaluateAlerts(logs, "2026-06-01", "2026-12-27").some(a => a.id === "pace-off"));
+  check("but it is while that phase runs", evaluateAlerts(logs.filter(l => l.date <= "2026-12-20"), "2026-06-01", "2026-12-20").some(a => a.id === "pace-off"));
+}
 
 if (failures) { console.log(`\n${failures} FAILURE(S)`); process.exit(1); }
 console.log("\nALL PROGRESS GUARDS PASS");

@@ -160,10 +160,14 @@ export function evaluateAlerts(logs: DailyLog[], programStart: string, today = l
 
   // --- Pace off target for 2 consecutive completed weeks (Triggers)
   if (week >= 3) {
-    const wkAvg = (w: number) => mean(logs.filter(l => l.week === w).map(l => l.morningWeight).filter((x): x is number => x != null));
+    const wkAvg = (w: number) => {
+      const ws = logs.filter(l => l.week === w).map(l => l.morningWeight).filter((x): x is number => x != null);
+      return ws.length >= 3 ? mean(ws) : null; // one or two weigh-ins are mostly water
+    };
     const a = wkAvg(week - 1), b = wkAvg(week - 2), c = wkAvg(week - 3);
     const p1 = phaseConstForWeek(week - 1), p2 = phaseConstForWeek(week - 2);
-    if (a != null && b != null && c != null && p1 && p2 && p1.id === p2.id) {
+    // Only while that phase is still running: last week's gate says nothing about this week's cut.
+    if (a != null && b != null && c != null && p1 && p2 && p1.id === p2.id && phaseConstForWeek(week)?.id === p1.id) {
       const v1 = evaluatePace(p1, a - b), v2 = evaluatePace(p2, b - c);
       if (v1.kind !== "on_target" && v1.kind === v2.kind) {
         out.push({

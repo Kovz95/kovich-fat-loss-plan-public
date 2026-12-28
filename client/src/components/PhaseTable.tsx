@@ -102,7 +102,7 @@ export default function PhaseTable() {
       <div className="space-y-1.5 text-xs text-muted-foreground leading-relaxed">
         {view === "calories" && <>
           <p>The deficit is the design choice; pace is what follows from it. Deficits are the same in both forecasts. A minus is a deficit or weight loss, a plus is a surplus or gain. Every deficit phase sits at or below the muscle-safe weekly rate for a trained lifter.</p>
-          <p>These are modelled calories at the forecast weight. Your daily target is worked out from your own weight and observed burn on the Empirical Plan tab. Adaptation is how far the model expects your metabolism to slow by then.</p>
+          <p>These are modelled calories at the forecast weight. Your daily target is worked out from your own weight and observed burn on the Empirical Plan tab. Adaptation is the average metabolic slowdown the model assumes across that phase.</p>
         </>}
         {view === "body" && <p>Arrows run from the start to the end of the phase. FFMI is lean mass for your height; the adjusted figure is height-corrected (Kouri 1995) and reads lower. The goal is stated in raw FFMI.</p>}
         {!isPlan && <p>This forecast covers outcomes only, so it has no day mix or protein targets.</p>}

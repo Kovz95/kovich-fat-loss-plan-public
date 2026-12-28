@@ -207,7 +207,7 @@ export default function PhaseTracker() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
               <Stat label="Target deficit" value={phase.deficitPct != null ? `${phase.deficitPct}%` : "—"} />
               <Stat label="Pace target" value={phase.paceLbWk != null && phase.paceLbWk !== 0 ? `${phase.paceLbWk > 0 ? "+" : "−"}${Math.abs(phase.paceLbWk).toFixed(2)} lb/wk` : "flat"} />
-              <Stat label="Kcal target" value={phase.kcal != null ? `${phase.kcal} kcal/d` : "—"} />
+              <Stat label="Plan calories" value={phase.kcal != null ? `${phase.kcal} kcal/d` : "—"} />
               <Stat label="Day structure" value={rewriteDayStructure(phase.dayStructure, phase.type, activeBaseline, setsAsWritten)} />
             </div>
 
