@@ -17,6 +17,7 @@ import { rewritePhaseNote, setsAsWritten, countsTowardVolume, PLAN_VARIANTS } fr
 import ExcelJS from "exceljs";
 import { dailyLogProblem, dexaProblem, findOutOfRange, isRealDate, rangeProblem } from "@shared/limits";
 import { restTimerProblem } from "@shared/restTimers";
+import { isSpeedUnit } from "@shared/units";
 import * as push from "./push";
 
 // ----------------- helpers -----------------
@@ -198,6 +199,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (problem) return res.status(400).json({ message: problem });
     }
     res.json(storage.setRestTimers({ restMainSeconds, restAccessorySeconds }));
+  });
+
+  // The unit a cardio speed is written in, remembered for the next entry.
+  app.post("/api/settings/cardio-speed-unit", (req, res) => {
+    if (!isSpeedUnit(req.body?.unit)) return res.status(400).json({ message: "Pick mph or km/h." });
+    res.json(storage.setCardioSpeedUnit(req.body.unit));
   });
 
   // ---- Closed-app alerts for the rest timer (server/push.ts) ----
@@ -814,7 +821,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.post("/api/set-logs", (req, res) => {
     const parsed = insertSetLogSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-    const problem = rangeProblem("set", parsed.data);
+    const problem = rangeProblem("set", parsed.data) ?? (parsed.data.speedUnit != null && !isSpeedUnit(parsed.data.speedUnit) ? "Speed is in mph or km/h." : null);
     if (problem) return res.status(400).json({ message: problem });
     // Validate FK references explicitly so we return a clean 404 instead of a raw SQLite 500.
     // This typically happens when the client posts to a stale sessionId (e.g. session was deleted
@@ -830,7 +837,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
   app.patch("/api/set-logs/:id", setExists, (req, res) => {
-    const problem = rangeProblem("set", req.body ?? {});
+    const problem = rangeProblem("set", req.body ?? {}) ?? (req.body?.speedUnit != null && !isSpeedUnit(req.body.speedUnit) ? "Speed is in mph or km/h." : null);
     if (problem) return res.status(400).json({ message: problem });
     res.json(storage.updateSetLog(parseInt(req.params.id), req.body));
   });
@@ -938,7 +945,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           exerciseId: st.exerciseId, exerciseName: ex?.name ?? "",
           muscleGroup: ex?.muscleGroup ?? "", equipment: ex?.equipment ?? "",
           setNumber: st.setNumber, weightLb: st.weightLb, reps: st.reps, rpe: st.rpe,
-          durationMin: st.durationMin, speed: st.speed, incline: st.incline,
+          durationMin: st.durationMin, speed: st.speed, speedUnit: st.speedUnit, incline: st.incline,
           e1rm: e1rm ? Math.round(e1rm * 10) / 10 : null,
           volumeLb: (st.weightLb && st.reps) ? Math.round(st.weightLb * st.reps * 10) / 10 : null,
           isWarmup: st.isWarmup ? 1 : 0, isWorking: st.isWorking ? 1 : 0,
@@ -951,7 +958,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       "exerciseId","exerciseName","muscleGroup","equipment",
       "setNumber","weightLb","reps","rpe","e1rm","volumeLb",
       "isWarmup","isWorking","failed","notes",
-      "durationMin","speed","incline",
+      "durationMin","speed","speedUnit","incline",
     ]);
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="set_logs_${Date.now()}.csv"`);
@@ -1000,6 +1007,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       { header: "Notes", key: "notes", width: 30 },
       { header: "Cardio min", key: "durationMin", width: 10 },
       { header: "Speed", key: "speed", width: 8 },
+      { header: "Speed unit", key: "speedUnit", width: 10 },
       { header: "Incline %", key: "incline", width: 10 },
     ];
     for (const s of sessions) {
@@ -1011,7 +1019,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           date: s.date, dayTemplate: s.dayTemplate, week: s.week, phase: s.phase,
           exerciseName: ex?.name ?? "", muscleGroup: ex?.muscleGroup ?? "", equipment: ex?.equipment ?? "",
           setNumber: st.setNumber, weightLb: st.weightLb, reps: st.reps, rpe: st.rpe,
-          durationMin: st.durationMin, speed: st.speed, incline: st.incline,
+          durationMin: st.durationMin, speed: st.speed, speedUnit: st.speedUnit, incline: st.incline,
           e1rm: e1rm ? Math.round(e1rm * 10) / 10 : null,
           volumeLb: (st.weightLb && st.reps) ? Math.round(st.weightLb * st.reps * 10) / 10 : null,
           isWarmup: st.isWarmup ? "Y" : "", isWorking: st.isWorking ? "Y" : "",
