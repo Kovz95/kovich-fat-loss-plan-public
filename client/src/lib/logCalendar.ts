@@ -6,28 +6,77 @@
 
 import type { DailyLog } from "@shared/schema";
 import { addDaysISO, parseLocalISO } from "@/lib/progress";
+import { isCalendarRestDay } from "@/lib/dailyTarget";
 
 /**
- * "logged"  — the day has both a morning weight and calories, the two numbers
- *             every plan calculation (trend weight, empirical TDEE, pace) uses.
- * "partial" — a row exists but one of those two is missing. Device sync creates
- *             rows by itself (steps, recovery, sleep), so "a row exists" cannot
- *             mean "you logged the day".
- * "none"    — no row for that date.
+ * "logged"  — the day is complete: a morning weight, calories, and a weight
+ *             training session (or the day is a rest day, which needs none).
+ * "partial" — something was logged that day but one of those is missing.
+ *             Device sync creates rows by itself (steps, recovery, sleep), so
+ *             "a row exists" cannot mean "you logged the day".
+ * "none"    — nothing for that date: no row and no weight session.
  */
 export type LogStatus = "logged" | "partial" | "none";
 
-type LogLike = Pick<DailyLog, "date" | "morningWeight" | "kcal">;
+type LogLike = Pick<DailyLog, "date" | "morningWeight" | "kcal"> & { rest?: boolean | null };
 
+/**
+ * The two numbers every plan calculation uses (trend weight, empirical TDEE,
+ * pace): weight and calories. Training is not part of this one, so the Weekly
+ * Review can keep counting the days that feed its averages. The calendar uses
+ * dayStatus below.
+ */
 export function logStatus(log: LogLike | undefined | null): LogStatus {
   if (!log) return "none";
   return log.morningWeight != null && log.kcal != null ? "logged" : "partial";
 }
 
-/** date -> status for every date that has a row. Dates without a row are absent. */
-export function statusByDate(logs: LogLike[]): Map<string, LogStatus> {
+/**
+ * Is this date a rest day? The Rest day switch saved with the entry decides.
+ * A day with no saved choice (no entry yet, or a row only devices wrote)
+ * falls back to the plan's fixed rest days, the same default the entry form
+ * pre-sets.
+ */
+export function isRestDay(log: LogLike | undefined | null, dateISO: string): boolean {
+  if (log && typeof log.rest === "boolean") return log.rest;
+  return isCalendarRestDay(parseLocalISO(dateISO));
+}
+
+export type MissingPart = "weight" | "calories" | "workout";
+
+/** What a date still needs before it counts as complete, in display order. */
+export function missingParts(
+  log: LogLike | undefined | null, dateISO: string, trained: boolean,
+): MissingPart[] {
+  const out: MissingPart[] = [];
+  if (log?.morningWeight == null) out.push("weight");
+  if (log?.kcal == null) out.push("calories");
+  if (!trained && !isRestDay(log, dateISO)) out.push("workout");
+  return out;
+}
+
+/**
+ * Calendar status for one date. `trained` is whether a weight training
+ * session with at least one logged set exists for that date.
+ */
+export function dayStatus(
+  log: LogLike | undefined | null, dateISO: string, trained: boolean,
+): LogStatus {
+  if (!log && !trained) return "none";
+  return missingParts(log, dateISO, trained).length === 0 ? "logged" : "partial";
+}
+
+/**
+ * date -> status for every date that has a row or a weight session. Dates
+ * with neither are absent.
+ */
+export function statusByDate(
+  logs: LogLike[], trainedDates: ReadonlySet<string> = new Set(),
+): Map<string, LogStatus> {
   const m = new Map<string, LogStatus>();
-  for (const l of logs) m.set(l.date, logStatus(l));
+  for (const l of logs) m.set(l.date, dayStatus(l, l.date, trainedDates.has(l.date)));
+  // A session on a day with no daily-log row still shows as started.
+  trainedDates.forEach(d => { if (!m.has(d)) m.set(d, "partial"); });
   return m;
 }
 
@@ -76,7 +125,7 @@ export function monthGrid(monthKey: string): (string | null)[][] {
 }
 
 /**
- * Consecutive fully-logged days ending today. If today is not logged yet the
+ * Consecutive complete days ending today. If today is not logged yet the
  * streak is counted up to yesterday, so it does not read 0 every morning
  * before the day's entry goes in.
  */
@@ -91,9 +140,9 @@ export function currentStreak(status: Map<string, LogStatus>, todayISO: string):
 }
 
 export type MonthSummary = {
-  /** Days in the month with weight + calories. */
+  /** Complete days in the month (weight, calories, and a weight session or rest day). */
   logged: number;
-  /** Days in the month with a row but missing weight or calories. */
+  /** Days in the month with something logged but not complete. */
   partial: number;
   /**
    * Days in the month that could have been logged by now: from the first day

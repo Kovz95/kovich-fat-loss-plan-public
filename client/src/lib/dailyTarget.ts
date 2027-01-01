@@ -111,9 +111,13 @@ export function phaseForWeek(week: number): PhaseConst {
 // ------------------------------------------------------------------
 export type DayType = "train" | "refeed" | "rest";
 const REST_DOW = new Set([0, 3]); // Sun=0, Wed=3
+/** True on the plan's fixed rest days (Wed, Sun), whatever the phase. */
+export function isCalendarRestDay(date: Date): boolean {
+  return REST_DOW.has(date.getDay());
+}
 export function getDayType(date: Date, phase: PhaseConst): DayType {
   const dow = date.getDay();
-  if (REST_DOW.has(dow)) return "rest";
+  if (isCalendarRestDay(date)) return "rest";
   // Saturday (6) becomes the refeed day when the phase has a refeed.
   if (dow === 6 && phase.refeed) return "refeed";
   return "train";

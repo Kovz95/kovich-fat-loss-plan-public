@@ -218,6 +218,14 @@ export const insertSetLogSchema = createInsertSchema(setLogs).omit({ id: true })
 export type InsertSetLog = z.infer<typeof insertSetLogSchema>;
 export type SetLog = typeof setLogs.$inferSelect;
 
+// One date that has a weight training session with at least one logged set.
+// The Daily Log calendar uses it to decide whether a training day is complete.
+export type WorkoutDay = {
+  date: string;       // YYYY-MM-DD
+  sets: number;       // logged sets that day, warm-ups not counted
+  labels: string[];   // the sessions' day names ("Day 3", "Mon"); empty for a blank session
+};
+
 // Settings — singleton row
 export const settings = sqliteTable("settings", {
   id: integer("id").primaryKey({ autoIncrement: true }),

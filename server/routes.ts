@@ -702,6 +702,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get("/api/workout-sessions", (_req, res) => {
     res.json(storage.getWorkoutSessions());
   });
+  // Dates with a logged weight session, for the Daily Log calendar.
+  app.get("/api/workout-days", (_req, res) => {
+    res.json(storage.getWorkoutDays());
+  });
   app.get("/api/workout-sessions/:id", sessionExists, (req, res) => {
     const s = storage.getWorkoutSessionById(parseInt(req.params.id));
     if (!s) return res.status(404).json({ error: "Not found" });

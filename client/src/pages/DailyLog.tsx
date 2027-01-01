@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { DailyLog, Settings } from "@shared/schema";
+import { Link } from "wouter";
+import { Check } from "lucide-react";
+import type { DailyLog, Settings, WorkoutDay } from "@shared/schema";
 import { getPhaseForWeek, PROGRAM_START, caffeineCeilingMg } from "@/lib/planData";
 import { formulaTdee, empiricalTdee } from "@/lib/tdeeEstimate";
 import { localTodayISO, programWeek, dayTarget } from "@/lib/progress";
@@ -61,6 +63,10 @@ export default function DailyLog() {
   // Derive existing from allLogs to avoid 404 spam
   const { data: allLogs = [] } = useQuery<DailyLog[]>({ queryKey: ["/api/daily-logs"] });
   const existing = allLogs.find(l => l.date === date);
+  // Days with a logged weight session. Always re-read on opening the page, so
+  // a session finished a moment ago in the tracker counts straight away.
+  const { data: workoutDays = [] } = useQuery<WorkoutDay[]>({ queryKey: ["/api/workout-days"], staleTime: 0 });
+  const workout = workoutDays.find(w => w.date === date);
   const { data: deviceDay } = useQuery<DeviceDay>({ queryKey: ["/api/integrations/day", date] });
   const usedBy = new Map((deviceDay?.used ?? []).map(u => [u.field, u]));
   const deviceRows = DEVICE_ORDER
@@ -255,7 +261,7 @@ export default function DailyLog() {
       <header className="space-y-1">
         <div className="text-xs uppercase tracking-wider text-muted-foreground">Track</div>
         <h1 className="text-xl font-semibold tracking-tight">Daily log</h1>
-        <p className="text-sm text-muted-foreground">Log once each morning (post-bathroom, pre-food). Auto-syncs week + phase.</p>
+        <p className="text-sm text-muted-foreground">Log once each morning (post-bathroom, pre-food). Auto-syncs week + phase. A day is complete once it has weight, calories and a weight session; rest days need no session.</p>
       </header>
 
       <Card>
@@ -279,6 +285,29 @@ export default function DailyLog() {
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">Rest day</Label>
               <div className="h-10 flex items-center"><Switch data-testid="switch-rest" checked={form.rest} onCheckedChange={v => update("rest", v)} /></div>
+            </div>
+            <div className="space-y-1.5 col-span-2" data-testid="workout-status">
+              <div className="text-xs text-muted-foreground">Weight session</div>
+              <div className="min-h-10 flex items-center text-sm">
+                {workout ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+                    </span>
+                    <span className="tabular-nums">
+                      {workout.labels.join(", ") || "Session"} logged · {workout.sets} {workout.sets === 1 ? "set" : "sets"}
+                    </span>
+                  </span>
+                ) : form.rest ? (
+                  <span className="text-muted-foreground">Rest day, no session needed</span>
+                ) : (
+                  <span>
+                    <span className="text-chart-2">Not logged yet.</span>{" "}
+                    <span className="text-muted-foreground">The day stays partly logged until it is.</span>{" "}
+                    <Link href="/workout-tracker" className="text-primary hover:underline" data-testid="link-log-workout">Open workout tracker</Link>
+                  </span>
+                )}
+              </div>
             </div>
           </Section>
 
@@ -485,6 +514,7 @@ export default function DailyLog() {
 
       <LogCalendar
         logs={allLogs}
+        workoutDays={workoutDays}
         selected={date}
         today={todayStr()}
         onSelect={d => {

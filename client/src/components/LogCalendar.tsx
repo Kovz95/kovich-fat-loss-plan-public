@@ -1,28 +1,42 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CircleDashed } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleDashed, Dumbbell } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import type { DailyLog } from "@shared/schema";
+import type { DailyLog, WorkoutDay } from "@shared/schema";
 import { parseLocalISO } from "@/lib/progress";
 import {
   WEEKDAY_LABELS, monthGrid, monthKeyOf, monthLabel, shiftMonth,
-  statusByDate, currentStreak, monthSummary, type LogStatus,
+  statusByDate, currentStreak, monthSummary, missingParts, isRestDay,
+  type LogStatus, type MissingPart,
 } from "@/lib/logCalendar";
 
-const STATUS_TEXT: Record<LogStatus, string> = {
-  logged: "logged",
-  partial: "partly logged, missing weight or calories",
-  none: "not logged",
+const MISSING_TEXT: Record<MissingPart, string> = {
+  weight: "weight",
+  calories: "calories",
+  workout: "weight session",
 };
+/** "weight", "weight and calories", "weight, calories and weight session" */
+function missingText(parts: MissingPart[]): string {
+  const words = parts.map(p => MISSING_TEXT[p]);
+  return words.length <= 1 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+function statusText(s: LogStatus, missing: MissingPart[]): string {
+  if (s === "logged") return "complete";
+  if (s === "partial") return `partly logged, missing ${missingText(missing)}`;
+  return "not logged";
+}
 
 /**
- * Month view of the daily log. A day gets a tick once it has a morning weight
- * and calories; pick any day to open it in the entry form.
+ * Month view of the daily log. A day gets a tick once it has a morning
+ * weight, calories and a weight training session; a rest day needs no
+ * session. Pick any day to open it in the entry form.
  */
 export function LogCalendar({
-  logs, selected, today, onSelect,
+  logs, workoutDays, selected, today, onSelect,
 }: {
   logs: DailyLog[];
+  /** Dates with a logged weight session. */
+  workoutDays: WorkoutDay[];
   /** The date currently open in the entry form. */
   selected: string;
   today: string;
@@ -33,7 +47,9 @@ export function LogCalendar({
   // day here) brings that month into view.
   useEffect(() => { setMonth(monthKeyOf(selected)); }, [selected]);
 
-  const status = useMemo(() => statusByDate(logs), [logs]);
+  const workoutByDate = useMemo(() => new Map(workoutDays.map(w => [w.date, w])), [workoutDays]);
+  const trainedDates = useMemo(() => new Set(workoutDays.map(w => w.date)), [workoutDays]);
+  const status = useMemo(() => statusByDate(logs, trainedDates), [logs, trainedDates]);
   const byDate = useMemo(() => new Map(logs.map(l => [l.date, l])), [logs]);
   const rows = monthGrid(month);
   const summary = monthSummary(status, month, today);
@@ -79,7 +95,7 @@ export function LogCalendar({
         </CardTitle>
         <p className="text-xs text-muted-foreground tabular-nums" data-testid="text-cal-summary">
           {summary.elapsed > 0
-            ? `${summary.logged} of ${summary.elapsed} ${summary.elapsed === 1 ? "day" : "days"} logged${month === thisMonth ? " so far this month" : ""}`
+            ? `${summary.logged} of ${summary.elapsed} ${summary.elapsed === 1 ? "day" : "days"} complete${month === thisMonth ? " so far this month" : ""}`
             : month > thisMonth ? "Nothing to log yet" : "No entries this month"}
           {summary.partial > 0 && ` · ${summary.partial} partly logged`}
           {streak > 0 && ` · ${streak}-day streak`}
@@ -96,7 +112,11 @@ export function LogCalendar({
             if (!d) return <div key={`blank-${i}`} aria-hidden="true" />;
             const s = status.get(d) ?? "none";
             const log = byDate.get(d);
-            const isFuture = d > today && !log; // a future day with an entry stays open so it can be deleted
+            const workout = workoutByDate.get(d);
+            const missing = missingParts(log, d, !!workout);
+            // Only say "rest" where the day was actually logged as one.
+            const restShown = !workout && !!log && isRestDay(log, d);
+            const isFuture = d > today && !log && !workout; // a future day with an entry stays open so it can be deleted
             const isToday = d === today;
             const isSelected = d === selected;
             const dayNum = Number(d.slice(8));
@@ -109,7 +129,7 @@ export function LogCalendar({
                 data-testid={`cal-day-${d}`}
                 data-status={s}
                 disabled={isFuture}
-                aria-label={`${longDate}${isToday ? ", today" : ""}, ${isFuture ? "not yet" : STATUS_TEXT[s]}`}
+                aria-label={`${longDate}${isToday ? ", today" : ""}, ${isFuture ? "not yet" : statusText(s, missing)}`}
                 aria-pressed={isSelected}
                 onClick={() => onSelect(d)}
                 className={
@@ -143,11 +163,21 @@ export function LogCalendar({
                   )}
                   {s === "partial" && <CircleDashed className="h-4 w-4 shrink-0 text-chart-2 sm:h-5 sm:w-5" aria-hidden="true" />}
                 </span>
-                {log && (log.morningWeight != null || log.kcal != null) && (
+                {(workout || restShown || (log && (log.morningWeight != null || log.kcal != null))) && (
                   <span className="mt-auto hidden text-[11px] leading-tight tabular-nums text-muted-foreground sm:block">
-                    {log.morningWeight != null && <span className="block text-foreground">{log.morningWeight.toFixed(1)} lb</span>}
-                    {log.kcal != null && <span className="block">{log.kcal.toLocaleString()} kcal</span>}
+                    {log?.morningWeight != null && <span className="block text-foreground">{log.morningWeight.toFixed(1)} lb</span>}
+                    {log?.kcal != null && <span className="block">{log.kcal.toLocaleString()} kcal</span>}
+                    {workout && (
+                      <span className="flex items-center gap-1" data-testid={`cal-workout-${d}`}>
+                        <Dumbbell className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{workout.labels.join(", ") || "Session"}</span>
+                      </span>
+                    )}
+                    {restShown && <span className="block" data-testid={`cal-rest-${d}`}>Rest day</span>}
                   </span>
+                )}
+                {workout && (
+                  <Dumbbell className="mt-auto h-3 w-3 shrink-0 text-muted-foreground sm:hidden" aria-hidden="true" />
                 )}
               </button>
             );
@@ -158,11 +188,15 @@ export function LogCalendar({
             <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
               <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
             </span>
-            Logged (weight + calories)
+            Complete (weight, calories and a weight session; rest days need no session)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <CircleDashed className="h-4 w-4 shrink-0 text-chart-2" aria-hidden="true" />
-            Partly logged (weight or calories missing)
+            Partly logged (something missing)
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Dumbbell className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Weight session logged
           </span>
           <span>Pick a day to open it in the entry above.</span>
         </div>
