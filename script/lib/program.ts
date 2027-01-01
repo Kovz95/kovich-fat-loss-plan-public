@@ -81,11 +81,36 @@ export function loadCoachAdditions(variant: "coach" | "coach_recovery"): CoachEx
 
 const COACH_FILES = { coach: "coach_program_2027_v35.sql", coach_recovery: "coach_recovery_program_2027_v36.sql" } as const;
 
-/** The coach plan (or its recovery version) exactly as its migration inserts it. */
+/**
+ * Exercises the plan's owner swapped by hand after a coach plan was entered.
+ * Each is one migration that inserts the new exercise in the old one's slot
+ * (same sets, reps and position) and archives the old one. `ownerChoice` marks
+ * a swap that goes against the recovery rules on purpose.
+ */
+export const COACH_OWNER_SWAPS = [
+  {
+    file: "coach_rec_day1_barbell_row_v38.sql", variant: "coach_recovery", day: "Day 1",
+    from: "Chest-supported dumbbell row (cluster)", to: "Bent-over barbell row (cluster)", ownerChoice: true,
+  },
+] as const;
+
+/** The coach plan (or its recovery version) as its migration inserts it, with the owner's later swaps applied. */
 export function loadCoachProgram(variant: keyof typeof COACH_FILES = "coach"): CoachExercise[] {
   const rows = parseCoachRows(fs.readFileSync(new URL(COACH_FILES[variant], DIR), "utf8"));
   for (const r of rows) if (r.variant !== variant) throw new Error(`row is not plan_variant '${variant}': ${r.ex.name}`);
-  return rows.map(r => r.ex);
+  const exs = rows.map(r => r.ex);
+  for (const swap of COACH_OWNER_SWAPS) {
+    if (swap.variant !== variant) continue;
+    const sql = fs.readFileSync(new URL(swap.file, DIR), "utf8");
+    const hits = exs.filter(e => e.name === swap.from && e.day === swap.day);
+    if (hits.length !== 1) throw new Error(`${swap.file}: "${swap.from}" on ${swap.day} matches ${hits.length} ${variant} exercises`);
+    // The new notes are the one long quoted string in the migration's SELECT.
+    const notes = /'((?:[^']|'')*Replaces (?:[^']|'')*)'/.exec(sql)?.[1].replace(/''/g, "'");
+    if (!sql.includes(`'${swap.to}'`) || !notes) throw new Error(`${swap.file}: does not insert "${swap.to}" with notes saying what it replaces`);
+    hits[0].name = swap.to;
+    hits[0].notes = notes;
+  }
+  return exs;
 }
 
 function parseCoachRows(sql: string): { variant: string; ex: CoachExercise }[] {

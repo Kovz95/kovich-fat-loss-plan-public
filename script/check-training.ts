@@ -22,7 +22,7 @@ const warn = (msg: string) => issues.push({ level: "WARN", msg });
 const info = (msg: string) => issues.push({ level: "INFO", msg });
 
 // ------------------------------------------------------------ per-variant checks
-import { loadProgram, loadCoachProgram, loadCoachAdditions, type Variant } from "./lib/program";
+import { loadProgram, loadCoachProgram, loadCoachAdditions, COACH_OWNER_SWAPS, type Variant } from "./lib/program";
 const EXPECTED_BASELINE: Record<Variant, number> = { standard: 140, recovery: 145 };
 // Recovery exists to remove loaded lumbar flexion, axial compression and loaded
 // rotation. Same list as script/test-plan-variant.ts; "Spanish squat" is allowed.
@@ -141,7 +141,14 @@ for (const cv of ["coach", "coach_recovery"] as const) {
   };
   const coach = loadCoachProgram(cv);
   if (cv === "coach_recovery") {
-    for (const e of coach) if (COACH_BANNED.test(e.name)) fail(`${e.name} (${e.day}) is a movement the recovery rules remove`);
+    // A swap the plan's owner made on purpose is reported, not failed: the
+    // rules describe the app's own swaps, and the plan is theirs to change.
+    const chosen = new Set<string>(COACH_OWNER_SWAPS.filter(s => s.variant === cv && s.ownerChoice).map(s => `${s.day}|${s.to}`));
+    for (const e of coach) {
+      if (!COACH_BANNED.test(e.name)) continue;
+      if (chosen.has(`${e.day}|${e.name}`)) issues.push({ level: "INFO", msg: `[${cv}] ${e.name} (${e.day}) is a movement the recovery rules remove; kept because the plan's owner chose it` });
+      else fail(`${e.name} (${e.day}) is a movement the recovery rules remove`);
+    }
     // Every row whose name differs from the coach plan's must say what it replaces or how it changed.
     const written = loadCoachProgram("coach");
     coach.forEach((e, i) => {
