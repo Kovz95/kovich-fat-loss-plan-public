@@ -20,9 +20,11 @@ import { lbToKg, displayWeight, otherUnitWeight, parseDisplayWeight, prefillWeig
 import { ProgressionCharts } from "@/components/workout/ProgressionCharts";
 import { PlateCalculator } from "@/components/workout/PlateCalculator";
 import { ExportPanel } from "@/components/workout/ExportPanel";
-import { RestTimer } from "@/components/workout/RestTimer";
 import { WorkoutTimer } from "@/components/workout/WorkoutTimer";
 import { WorkoutEstimate } from "@/components/workout/WorkoutEstimate";
+import { RestTimerSettings } from "@/components/workout/RestTimerSettings";
+import { CardioBlock } from "@/components/workout/CardioBlock";
+import { effectiveRestSeconds, formatRestClock, hasCustomRest, isCardioExercise, restKind, restTimerSeconds } from "@shared/restTimers";
 
 // ============================================================
 // Component
@@ -258,6 +260,9 @@ export default function WorkoutTracker() {
         </div>
       </header>
 
+      {/* The two rest timers and the closed-app alert switch */}
+      <RestTimerSettings />
+
       {activeVariant === "recovery" && (
         <div
           data-testid="banner-recovery"
@@ -297,8 +302,8 @@ export default function WorkoutTracker() {
             Six training days, Day 1 to Day 6, then a rest day. Sets and reps are exactly as
             your coach wrote them and are not trimmed by the training phase. The coach&apos;s
             rep scheme for each lift (for example 12-12-10-10) and any superset pairing are
-            in that exercise&apos;s notes. Each day ends with a Cardio line: log the minutes
-            as reps and 0 as the weight.
+            in that exercise&apos;s notes. Each day ends with a Cardio line: log its time,
+            speed and incline.
             {activeVariant === "coach_recovery" && (
               <>
                 <br /><br />
@@ -377,9 +382,6 @@ export default function WorkoutTracker() {
           onDiscardEmpty={() => deleteSession.mutate(selectedSessionId)}
         />
       )}
-
-      {/* Floating rest timer */}
-      <RestTimer />
 
       {/* Plate calculator + Templates + Export (grid) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1102,7 +1104,18 @@ function SessionDetail({
               : `No exercises for ${session.dayTemplate}. Check the exercise catalog.`}
           </p>
         )}
-        {dayExercises.map((ex) => (
+        {dayExercises.map((ex) => isCardioExercise(ex) ? (
+          // Cardio is time, speed and incline, not sets of weight x reps.
+          <CardioBlock
+            key={ex.id}
+            exercise={ex}
+            sessionId={sessionId}
+            existingSets={(session.sets ?? []).filter(s => s.exerciseId === ex.id)}
+            onRemove={() => removeExerciseFromSession(ex.id)}
+            hasLoggedSets={(session.sets ?? []).some(s => s.exerciseId === ex.id)}
+            onLogged={refreshExerciseStats}
+          />
+        ) : (
           <ExerciseBlock
             key={ex.id}
             exercise={ex}
@@ -1233,10 +1246,20 @@ function ExerciseBlock({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/exercises"] }),
   });
 
-  // Edit rest period (in seconds). Persists to the exercise so it applies across all sessions.
+  // Rest after a working set: the tracker's Main lifts or Accessories timer,
+  // unless this exercise has its own rest set by hand (shared/restTimers.ts).
+  const { data: settings } = useQuery<Settings>({ queryKey: ["/api/settings"] });
+  const restSec = effectiveRestSeconds(exercise, settings);
+  const ownRest = hasCustomRest(exercise);
+  const timerName = restKind(exercise) === "main" ? "Main lifts" : "Accessories";
+  const timerSec = restTimerSeconds(restKind(exercise), settings);
+
+  // Give this exercise its own rest (a number of seconds, 0 = no timer), or
+  // hand it back to its timer (null). Saved on the exercise, so it applies in every session.
   const updateExerciseRest = useMutation({
     mutationFn: async (newRestSeconds: number | null) => {
-      const res = await apiRequest("PATCH", `/api/exercises/${exercise.id}`, { restSeconds: newRestSeconds });
+      const res = await apiRequest("PATCH", `/api/exercises/${exercise.id}`,
+        newRestSeconds == null ? { restCustom: false } : { restSeconds: newRestSeconds, restCustom: true });
       return res.json();
     },
     onSuccess: () => {
@@ -1248,7 +1271,8 @@ function ExerciseBlock({
 
   // Local draft state for the rest editor (in minutes:seconds string form for the input field).
   const formatRest = (sec: number | null | undefined): string => {
-    if (sec == null || sec <= 0) return "";
+    if (sec === 0) return "0s";
+    if (sec == null || sec < 0) return "";
     const m = Math.floor(sec / 60);
     const s = sec % 60;
     if (m === 0) return `${s}s`;
@@ -1274,10 +1298,10 @@ function ExerciseBlock({
     if (m === 0 && s === 0) return null;
     return m * 60 + s;
   };
-  const [restDraft, setRestDraft] = useState(formatRest(exercise.restSeconds));
+  const [restDraft, setRestDraft] = useState(formatRest(restSec));
   const [editingRest, setEditingRest] = useState(false);
-  // Re-sync draft if exercise.restSeconds changes from elsewhere
-  useEffect(() => { setRestDraft(formatRest(exercise.restSeconds)); }, [exercise.restSeconds]);
+  // Re-sync the draft when the rest changes from elsewhere (the timers at the top, another device)
+  useEffect(() => { setRestDraft(formatRest(restSec)); }, [restSec]);
 
   const { data: suggestion } = useQuery<{
     suggestedWeightLb: number | null;
@@ -1413,9 +1437,9 @@ function ExerciseBlock({
       queryClient.invalidateQueries({ queryKey: ["/api/set-logs"] });
       refreshExerciseStats();
       setDraftReps(""); setDraftRpe(""); setDraftFailed(false); setDraftWarmup(false); setDraftNote("");
-      // Trigger rest timer if exercise has restSeconds and set was a working set
-      if (!draftWarmup && exercise.restSeconds && exercise.restSeconds > 0) {
-        window.dispatchEvent(new CustomEvent("start-rest-timer", { detail: { seconds: exercise.restSeconds, exerciseName: exercise.name } }));
+      // Start the rest timer after a working set (0 = this exercise's timer is off)
+      if (!draftWarmup && restSec > 0) {
+        window.dispatchEvent(new CustomEvent("start-rest-timer", { detail: { seconds: restSec, exerciseName: exercise.name } }));
       }
       // Keep weight populated for the next set — most sets at same weight
     },
@@ -1641,17 +1665,18 @@ function ExerciseBlock({
                       onChange={(e) => setRestDraft(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
-                          updateExerciseRest.mutate(parseRest(restDraft));
-                          setEditingRest(false);
+                          // Blur saves; doing it here as well would save twice.
+                          (e.target as HTMLInputElement).blur();
                         }
                         if (e.key === "Escape") {
-                          setRestDraft(formatRest(exercise.restSeconds));
+                          setRestDraft(formatRest(restSec));
                           setEditingRest(false);
                         }
                       }}
                       onBlur={() => {
+                        // Blank hands the exercise back to its timer; an unchanged time changes nothing.
                         const parsed = parseRest(restDraft);
-                        if (parsed !== exercise.restSeconds) updateExerciseRest.mutate(parsed);
+                        if (parsed == null ? ownRest : parsed !== restSec) updateExerciseRest.mutate(parsed);
                         setEditingRest(false);
                       }}
                       placeholder="3m, 90s, 2:30"
@@ -1663,13 +1688,28 @@ function ExerciseBlock({
                   <button
                     type="button"
                     data-testid={`button-edit-rest-${exercise.id}`}
-                    onClick={() => { setRestDraft(formatRest(exercise.restSeconds)); setEditingRest(true); }}
+                    onClick={() => { setRestDraft(formatRest(restSec)); setEditingRest(true); }}
                     className="font-medium text-foreground underline decoration-dotted decoration-muted-foreground hover:decoration-foreground"
-                    title="Click to edit rest period"
+                    title="Set a rest time for this exercise only"
                   >
-                    {exercise.restSeconds != null && exercise.restSeconds > 0 ? formatRest(exercise.restSeconds) : "none"}
+                    {restSec > 0 ? formatRest(restSec) : "off"}
                   </button>
                 )}
+                {!editingRest && (ownRest ? (
+                  <>
+                    <span className="text-muted-foreground" data-testid={`rest-source-${exercise.id}`}>set for this exercise</span>
+                    <button
+                      type="button"
+                      data-testid={`button-rest-use-timer-${exercise.id}`}
+                      onClick={() => updateExerciseRest.mutate(null)}
+                      className="text-primary hover:underline"
+                    >
+                      Use {timerName} timer ({formatRestClock(timerSec)})
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground" data-testid={`rest-source-${exercise.id}`}>from the {timerName} timer</span>
+                ))}
                 {/* Preset chips */}
                 <div className="flex gap-1 ml-1">
                   {[60, 90, 120, 180, 240, 300].map((sec) => (
@@ -1679,11 +1719,11 @@ function ExerciseBlock({
                       data-testid={`button-rest-preset-${exercise.id}-${sec}`}
                       onClick={() => updateExerciseRest.mutate(sec)}
                       className={`px-1.5 py-0.5 rounded text-[10px] tabular-nums border transition-colors ${
-                        exercise.restSeconds === sec
+                        ownRest && restSec === sec
                           ? "bg-foreground text-background border-foreground"
                           : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/50"
                       }`}
-                      title={`Set rest to ${formatRest(sec)}`}
+                      title={`Rest ${formatRest(sec)} for this exercise only`}
                     >
                       {formatRest(sec)}
                     </button>
@@ -2007,6 +2047,7 @@ function useDayTargets(): string[] {
 
 function ExerciseLibrarySection({ exercises }: { exercises: Exercise[] }) {
   const { toast } = useToast();
+  const { data: settings } = useQuery<Settings>({ queryKey: ["/api/settings"] });
   const DAY_TARGETS = useDayTargets();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"browse"|"custom"|"manage">("browse");
@@ -2122,6 +2163,8 @@ function ExerciseLibrarySection({ exercises }: { exercises: Exercise[] }) {
         prescribedRepsHigh: customRepsHigh,
         progressionLb: customProgression,
         restSeconds: customRest,
+        // The form starts at 90 s; only a changed value is this exercise's own rest.
+        restCustom: customRest !== 90,
       });
       return res.json();
     },
@@ -2390,7 +2433,9 @@ function ExerciseLibrarySection({ exercises }: { exercises: Exercise[] }) {
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium truncate">{ex.name}</div>
                             <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-                              {ex.muscleGroup ?? "—"} · {ex.equipment ?? "—"} · {ex.prescribedSets}×{repsText(ex.prescribedRepsLow, ex.prescribedRepsHigh, "–")} · {ex.restSeconds ?? 90}s rest
+                              {ex.muscleGroup ?? "—"} · {ex.equipment ?? "—"} · {isCardioExercise(ex)
+                                ? `${ex.prescribedRepsLow ?? ex.prescribedRepsHigh ?? "—"} min`
+                                : `${ex.prescribedSets}×${repsText(ex.prescribedRepsLow, ex.prescribedRepsHigh, "–")} · rest ${formatRestClock(effectiveRestSeconds(ex, settings)).toLowerCase()}`}
                               {(ex as any).custom && <span className="ml-1 text-primary">· custom</span>}
                               {ex.isMainLift && <span className="ml-1 text-primary">· main</span>}
                             </div>
@@ -2465,7 +2510,8 @@ function EditExerciseForm({
   const [repsHigh, setRepsHigh] = useState<string>(noReps ? "" : String(exercise.prescribedRepsHigh ?? 12));
   const [rpeLow, setRpeLow] = useState<string>(noRpe ? "" : String(exercise.prescribedRpeLow ?? 7));
   const [rpeHigh, setRpeHigh] = useState<string>(noRpe ? "" : String(exercise.prescribedRpeHigh ?? 8));
-  const [restSeconds, setRestSeconds] = useState<string>(exercise.restSeconds == null ? "" : String(exercise.restSeconds));
+  // Blank = follow the tracker's rest timer. Only a rest set by hand on this exercise shows here.
+  const [restSeconds, setRestSeconds] = useState<string>(hasCustomRest(exercise) ? String(exercise.restSeconds) : "");
   const [progressionLb, setProgressionLb] = useState<string>(String(exercise.progressionLb ?? 5));
   const [isMainLift, setIsMainLift] = useState<boolean>(!!exercise.isMainLift);
   const [notes, setNotes] = useState<string>(exercise.notes ?? "");
@@ -2489,8 +2535,10 @@ function EditExerciseForm({
       prescribedRepsHigh: hi,
       prescribedRpeLow: Number.isFinite(rpeLoNum) ? rpeLoNum : null,
       prescribedRpeHigh: Number.isFinite(rpeHiNum) ? rpeHiNum : null,
-      // Blank stays "no rest set" (the coach plan gives none), it does not become 90 s.
-      restSeconds: restSeconds.trim() === "" ? null : Math.max(0, parseInt(restSeconds) || 90),
+      // Blank follows the tracker's rest timer; a number is this exercise's own rest (0 = no timer).
+      ...(restSeconds.trim() === ""
+        ? { restCustom: false }
+        : { restSeconds: Math.max(0, parseInt(restSeconds) || 0), restCustom: true }),
       progressionLb: parseFloat(progressionLb) || 0,
       isMainLift,
       notes: notes.trim() || null,
@@ -2567,8 +2615,8 @@ function EditExerciseForm({
           </div>
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Rest (sec)</Label>
-          <Input data-testid={`edit-rest-${exercise.id}`} type="number" min="0" step="15" value={restSeconds} onChange={(e) => setRestSeconds(e.target.value)} className="h-8 text-sm tabular-nums" />
+          <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Own rest (sec)</Label>
+          <Input data-testid={`edit-rest-${exercise.id}`} type="number" min="0" step="15" value={restSeconds} onChange={(e) => setRestSeconds(e.target.value)} placeholder="timer" title="Leave blank to follow the rest timer at the top of the tracker" className="h-8 text-sm tabular-nums" />
         </div>
         <div className="space-y-1">
           <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Progression (lb/wk)</Label>

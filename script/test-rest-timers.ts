@@ -1,0 +1,156 @@
+/**
+ * Guards for the tracker's rest timers (shared/restTimers.ts) and the
+ * closed-app alert scheduler (server/push.ts).
+ * Run: npm test
+ *
+ * Every exercise follows the Main lifts or the Accessories timer unless it has
+ * a rest set by hand. The coach plan stores no rest at all, which used to mean
+ * its exercises never started a timer.
+ */
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  restKind, effectiveRestSeconds, restTimerSeconds, hasCustomRest, formatRestClock, restTimerProblem,
+  isCardioExercise, DEFAULT_REST_MAIN_S, DEFAULT_REST_ACCESSORY_S, REST_TIMER_CHOICES,
+} from "../shared/restTimers";
+import { rangeProblem } from "../shared/limits";
+
+let failures = 0;
+function check(name: string, cond: boolean, detail = "") {
+  if (cond) console.log(`  PASS  ${name}`);
+  else { failures++; console.log(`  FAIL  ${name}${detail ? ` — ${detail}` : ""}`); }
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+console.log("Which timer an exercise follows");
+check("the day's main lift is main", restKind({ category: "accessory", isMainLift: true }) === "main");
+check("category main is main", restKind({ category: "main" }) === "main");
+check("other compounds are main", restKind({ category: "compound", isMainLift: false }) === "main");
+check("isolation is accessory", restKind({ category: "isolation" }) === "accessory");
+check("accessory is accessory", restKind({ category: "accessory" }) === "accessory");
+check("no category is accessory", restKind({}) === "accessory");
+check("cardio is neither", restKind({ category: "cardio", muscleGroup: "cardio" }) === "cardio");
+check("cardio is told by muscle group", isCardioExercise({ muscleGroup: "Cardio" }) && !isCardioExercise({ muscleGroup: "back" }));
+
+console.log("Rest for a set");
+const set = { restMainSeconds: 180, restAccessorySeconds: 60 };
+check("coach-plan compound (no stored rest) gets the main timer",
+  effectiveRestSeconds({ category: "compound", restSeconds: null }, set) === 180);
+check("coach-plan isolation (no stored rest) gets the accessory timer",
+  effectiveRestSeconds({ category: "isolation", restSeconds: null }, set) === 60);
+check("a seeded rest that was not set by hand follows the timer",
+  effectiveRestSeconds({ category: "main", isMainLift: true, restSeconds: 300, restCustom: false }, set) === 180);
+check("a rest set by hand wins", effectiveRestSeconds({ category: "main", restSeconds: 300, restCustom: true }, set) === 300);
+check("a hand-set 0 turns that exercise's timer off", effectiveRestSeconds({ category: "main", restSeconds: 0, restCustom: true }, set) === 0);
+check("custom flag with no number falls back to the timer",
+  !hasCustomRest({ restCustom: true, restSeconds: null }) && effectiveRestSeconds({ category: "isolation", restCustom: true, restSeconds: null }, set) === 60);
+check("timer set to 0 means off", effectiveRestSeconds({ category: "isolation" }, { restAccessorySeconds: 0 }) === 0);
+check("cardio never starts a timer", effectiveRestSeconds({ muscleGroup: "cardio", category: "cardio" }, set) === 0);
+check("defaults before settings load", restTimerSeconds("main", undefined) === DEFAULT_REST_MAIN_S && restTimerSeconds("accessory", null) === DEFAULT_REST_ACCESSORY_S);
+check("defaults for a settings row saved before the timers existed",
+  restTimerSeconds("main", { restMainSeconds: null }) === DEFAULT_REST_MAIN_S);
+check("both defaults are offered in the pickers",
+  (REST_TIMER_CHOICES as readonly number[]).includes(DEFAULT_REST_MAIN_S) && (REST_TIMER_CHOICES as readonly number[]).includes(DEFAULT_REST_ACCESSORY_S));
+
+console.log("Display and limits");
+check("90 s reads 1:30", formatRestClock(90) === "1:30");
+check("120 s reads 2:00", formatRestClock(120) === "2:00");
+check("0 reads Off", formatRestClock(0) === "Off");
+check("a whole number in range is fine", restTimerProblem(150) === null && restTimerProblem(0) === null);
+check("fractions refused", restTimerProblem(90.5) !== null);
+check("negative refused", restTimerProblem(-1) !== null);
+check("over 15 minutes refused", restTimerProblem(901) !== null);
+check("text refused", restTimerProblem("90") !== null);
+check("cardio entry in range is fine", rangeProblem("set", { durationMin: 32.5, speed: 6.2, incline: 10, weightLb: 0, reps: 33 }) === null);
+check("cardio time over 10 hours refused", rangeProblem("set", { durationMin: 601 }) !== null);
+check("impossible incline refused", rangeProblem("set", { incline: 80 }) !== null);
+check("negative speed refused", rangeProblem("set", { speed: -1 }) !== null);
+
+async function alerts() {
+  // server/storage opens data.db in the working folder: give it an empty one.
+  process.chdir(mkdtempSync(join(tmpdir(), "rest-timer-test-")));
+  const push = await import("../server/push");
+  const { storage } = await import("../server/storage");
+
+  console.log("Alert addresses");
+  check("Apple's push service is accepted", push.isPushEndpoint("https://web.push.apple.com/QGx1"));
+  check("Chrome's push service is accepted", push.isPushEndpoint("https://fcm.googleapis.com/fcm/send/abc"));
+  check("Firefox's push service is accepted", push.isPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/abc"));
+  check("any other host is refused", !push.isPushEndpoint("https://example.com/push"));
+  check("a look-alike host is refused", !push.isPushEndpoint("https://push.apple.com.example.com/x"));
+  check("plain http is refused", !push.isPushEndpoint("http://web.push.apple.com/x"));
+  check("an internal address is refused", !push.isPushEndpoint("https://127.0.0.1/x") && !push.isPushEndpoint("not a url"));
+  const k1 = push.publicKey();
+  check("the key pair is made once and kept", k1.length > 80 && push.publicKey() === k1 && storage.getKv("vapid_public_key") === k1);
+
+  console.log("Alert scheduling");
+  const sent: { endpoint: string; payload: any }[] = [];
+  push.setSenderForTests(async (sub, payload) => {
+    if (sub.endpoint.endsWith("/gone")) throw Object.assign(new Error("gone"), { statusCode: 410 });
+    sent.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) });
+  });
+  storage.savePushSubscription({ endpoint: "https://web.push.apple.com/phone", p256dh: "p", auth: "a" });
+  storage.savePushSubscription({ endpoint: "https://web.push.apple.com/gone", p256dh: "p", auth: "a" });
+  storage.savePushSubscription({ endpoint: "https://web.push.apple.com/phone", p256dh: "p2", auth: "a2" });
+  check("saving the same device twice keeps one row", storage.getPushSubscriptions().length === 2);
+
+  check("a rest ending soon is accepted", push.scheduleRestAlert(Date.now() + 300, "Pull-up"));
+  check("it is pending, not sent yet", push.pendingRestAlert()?.exerciseName === "Pull-up" && sent.length === 0);
+  await sleep(300 + push.GRACE_MS + 400);
+  check("the alert goes out after the rest ends", sent.length === 1 && sent[0].payload.title === "Rest complete", JSON.stringify(sent));
+  check("it names the exercise", /Pull-up/.test(sent[0]?.payload.body ?? ""));
+  check("nothing is left pending", push.pendingRestAlert() === null);
+  check("a device that dropped its subscription is forgotten", storage.getPushSubscriptions().length === 1);
+
+  sent.length = 0;
+  push.scheduleRestAlert(Date.now() + 200, "A");
+  push.cancelRestAlert();
+  await sleep(200 + push.GRACE_MS + 300);
+  check("a cancelled rest (pause, dismiss, finished on screen) sends nothing", sent.length === 0);
+
+  push.scheduleRestAlert(Date.now() + 200, "First");
+  push.scheduleRestAlert(Date.now() + 400, "Second");
+  await sleep(400 + push.GRACE_MS + 400);
+  check("a new rest replaces the old one: one alert, for the new exercise",
+    sent.length === 1 && /Second/.test(sent[0].payload.body), JSON.stringify(sent));
+
+  check("a time that is not a number is refused", !push.scheduleRestAlert("soon", "x") && !push.scheduleRestAlert(NaN, "x"));
+  check("a rest over an hour away is refused", !push.scheduleRestAlert(Date.now() + 2 * 60 * 60 * 1000, "x"));
+  check("a rest that ended long ago is refused", !push.scheduleRestAlert(Date.now() - 60_000, "x"));
+  check("refused times leave nothing pending", push.pendingRestAlert() === null);
+
+  console.log("Settings and stored fields");
+  const before = storage.getSettings();
+  check("new installs start at the default timers",
+    before.restMainSeconds === DEFAULT_REST_MAIN_S && before.restAccessorySeconds === DEFAULT_REST_ACCESSORY_S,
+    `${before.restMainSeconds}/${before.restAccessorySeconds}`);
+  storage.setRestTimers({ restMainSeconds: 180 });
+  check("saving one timer leaves the other", storage.getSettings().restMainSeconds === 180 && storage.getSettings().restAccessorySeconds === DEFAULT_REST_ACCESSORY_S);
+  storage.setRestTimers({ restAccessorySeconds: 0 });
+  check("a timer can be saved as off", storage.getSettings().restAccessorySeconds === 0 && storage.getSettings().restMainSeconds === 180);
+
+  const lift = storage.getExercises().find((e) => !isCardioExercise(e))!;
+  const session = storage.createWorkoutSession({ date: "2027-01-02", dayTemplate: lift.dayTemplate, completed: false } as any);
+  const cardio = storage.createExercise({ name: "Cardio", category: "cardio", muscleGroup: "cardio", dayTemplate: lift.dayTemplate, prescribedSets: 1, prescribedRepsLow: 30, prescribedRepsHigh: 30 } as any);
+  const entry = storage.createSetLog({ sessionId: session.id, exerciseId: cardio.id, setNumber: 1, weightLb: 0, reps: 33, durationMin: 32.5, speed: 6.2, incline: 10 } as any);
+  check("a cardio entry keeps its time, speed and incline", entry.durationMin === 32.5 && entry.speed === 6.2 && entry.incline === 10);
+  check("history returns them too", (() => {
+    const h = storage.getLastWorkingSetsForExercise(cardio.id, 5)[0] as any;
+    return h?.durationMin === 32.5 && h?.speed === 6.2 && h?.incline === 10;
+  })());
+  check("cardio alone is not a weight session for the Daily Log", storage.getWorkoutDays().length === 0);
+  storage.createSetLog({ sessionId: session.id, exerciseId: lift.id, setNumber: 1, weightLb: 100, reps: 8 } as any);
+  const days = storage.getWorkoutDays();
+  check("a lifting set makes it one, and cardio is not counted in its sets", days.length === 1 && days[0].sets === 1, JSON.stringify(days));
+  const own = storage.updateExercise(lift.id, { restSeconds: 240, restCustom: true } as any);
+  check("an exercise's own rest is stored with its flag", own.restSeconds === 240 && own.restCustom === true);
+
+  push.setSenderForTests(null);
+}
+
+alerts().then(() => {
+  if (failures) { console.log(`\n${failures} check(s) failed`); process.exit(1); }
+  console.log("\nAll rest timer checks passed");
+  process.exit(0);
+});

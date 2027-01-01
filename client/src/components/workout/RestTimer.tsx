@@ -1,14 +1,21 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { X as XIcon, Timer, Pause, Play } from "lucide-react";
+import { alertsKnownOn, clearShownAlerts, reportRestToServer } from "@/lib/push";
 
 // ============================================================
-// REST TIMER — floating sticky countdown, listens for "start-rest-timer" event
-// ============================================================
-// ============================================================
-// Rest timer — persistent across page refreshes via localStorage.
-// Stores { endsAt, exerciseName, pausedRemainingSeconds | null }; we compute
-// remaining seconds from wall-clock time so a reload picks up where it left off.
+// REST TIMER — floating countdown, started by the "start-rest-timer" event.
+// Mounted once in Layout, so it keeps counting (and rings) on every page.
+//
+// Persistent across page refreshes via localStorage: it stores
+// { endsAt, exerciseName, pausedRemainingSeconds | null } and computes the
+// remaining seconds from wall-clock time, so a reload picks up where it left off.
+//
+// Ringing with the app closed: a page cannot make a sound once the phone has
+// put it to sleep, so every change to the running rest is reported to the
+// server, which sends a notification when the rest ends (lib/push.ts). When
+// the rest ends with the app on screen, the page beeps and tells the server
+// not to bother.
 // ============================================================
 const REST_STORAGE_KEY = "cut-plan:rest-timer:v1";
 
@@ -78,13 +85,26 @@ function playRestCompleteBeep() {
 }
 type RestState = { endsAt: number | null; exerciseName: string; pausedRemainingSeconds: number | null; dismissedAt: number | null };
 const REST_DEFAULT: RestState = { endsAt: null, exerciseName: "", pausedRemainingSeconds: null, dismissedAt: null };
+/** A finished rest stays on screen this long, then clears itself. */
+const FINISHED_CARD_MS = 10 * 60 * 1000;
+/** A beep later than this after the rest ended means the page was asleep. */
+const LATE_MS = 3000;
+function isStale(s: RestState, now: number): boolean {
+  return s.endsAt != null && s.pausedRemainingSeconds == null && now - s.endsAt > FINISHED_CARD_MS;
+}
 function readRestState(): RestState {
   try {
     const raw = localStorage.getItem(REST_STORAGE_KEY);
     if (!raw) return REST_DEFAULT;
-    const parsed = JSON.parse(raw);
-    return { ...REST_DEFAULT, ...parsed };
+    const parsed = { ...REST_DEFAULT, ...JSON.parse(raw) } as RestState;
+    // Yesterday's "Rest complete" should not greet the next session.
+    return isStale(parsed, Date.now()) ? REST_DEFAULT : parsed;
   } catch { return REST_DEFAULT; }
+}
+/** Keep the server's alert in step with the timer on screen. */
+function reportToServer(s: RestState) {
+  const running = s.endsAt != null && s.pausedRemainingSeconds == null && s.endsAt > Date.now();
+  reportRestToServer(running ? { endsAt: s.endsAt as number, exerciseName: s.exerciseName } : null);
 }
 function writeRestState(s: RestState) {
   try { localStorage.setItem(REST_STORAGE_KEY, JSON.stringify(s)); } catch {}
@@ -111,6 +131,7 @@ export function RestTimer() {
       beepedRef.current = false;
       writeRestState(next);
       setState(next);
+      reportToServer(next);
     };
     window.addEventListener("start-rest-timer", handler as any);
     return () => window.removeEventListener("start-rest-timer", handler as any);
@@ -143,9 +164,28 @@ export function RestTimer() {
   useEffect(() => {
     if (!finished || beepedRef.current) return;
     beepedRef.current = true;
+    const late = Date.now() - (state.endsAt ?? 0) > LATE_MS;
+    const onScreen = document.visibilityState === "visible";
+    // On screen and on time: this beep is the alert, so call the server's off.
+    // Hidden: leave the server's alert alone, it is the one that will be heard.
+    if (onScreen && !late) reportRestToServer(null);
+    // Back after the page was asleep: the notification already rang on a
+    // device with alerts on, so don't ring again minutes later.
+    if (late && alertsKnownOn()) return;
     if ("vibrate" in navigator) try { (navigator as any).vibrate([200, 100, 200, 100, 200]); } catch {}
     playRestCompleteBeep();
-  }, [finished]);
+  }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Clear a finished rest after a while, and the lock-screen notification as
+  // soon as the app is looked at again.
+  useEffect(() => {
+    if (isStale(state, now)) { writeRestState(REST_DEFAULT); setState(REST_DEFAULT); }
+  }, [state, now]);
+  useEffect(() => {
+    const onVisible = () => { if (document.visibilityState === "visible") { setNow(Date.now()); void clearShownAlerts(); } };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 
   if (state.endsAt == null && state.pausedRemainingSeconds == null) return null;
 
@@ -156,13 +196,14 @@ export function RestTimer() {
   const pause = () => {
     const remain = Math.ceil(Math.max(0, (state.endsAt ?? now) - now) / 1000);
     const next: RestState = { ...state, pausedRemainingSeconds: remain };
-    writeRestState(next); setState(next);
+    writeRestState(next); setState(next); reportToServer(next);
   };
   const resume = () => {
     if (state.pausedRemainingSeconds == null) return;
     const next: RestState = { ...state, endsAt: Date.now() + state.pausedRemainingSeconds * 1000, pausedRemainingSeconds: null, dismissedAt: null };
     beepedRef.current = false;
-    writeRestState(next); setState(next);
+    primeAudio();
+    writeRestState(next); setState(next); reportToServer(next);
   };
   const bump = (delta: number) => {
     if (state.pausedRemainingSeconds != null) {
@@ -175,12 +216,12 @@ export function RestTimer() {
       const newEndsAt = Math.max(Date.now(), base + delta * 1000);
       const next: RestState = { ...state, endsAt: newEndsAt };
       if (delta > 0) beepedRef.current = false;
-      writeRestState(next); setState(next);
+      writeRestState(next); setState(next); reportToServer(next);
     }
   };
   const dismiss = () => {
     const next: RestState = REST_DEFAULT;
-    writeRestState(next); setState(next);
+    writeRestState(next); setState(next); reportToServer(next);
   };
 
   return (

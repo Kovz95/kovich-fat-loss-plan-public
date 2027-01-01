@@ -5,6 +5,7 @@ import { Moon, Sun, LogOut, Activity, CalendarDays, LineChart, Dumbbell, BookOpe
 import { cn } from "@/lib/utils";
 import { apiRequest } from "@/lib/queryClient";
 import ResumeSessionBanner from "@/components/ResumeSessionBanner";
+import { RestTimer } from "@/components/workout/RestTimer";
 import { PROTOCOL_VERSION } from "@/lib/planData";
 import { NAV_ENTRIES, entryFor, type NavEntry } from "@/lib/nav";
 
@@ -186,6 +187,8 @@ export default function Layout({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+      {/* Floating rest timer: here, not on the tracker page, so it keeps running on every page. */}
+      <RestTimer />
     </div>
   );
 }

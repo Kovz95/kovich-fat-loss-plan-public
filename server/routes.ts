@@ -16,6 +16,8 @@ import { allocateSets } from "@shared/setAllocation";
 import { rewritePhaseNote, setsAsWritten, countsTowardVolume, PLAN_VARIANTS } from "@shared/planVariant";
 import ExcelJS from "exceljs";
 import { dailyLogProblem, dexaProblem, findOutOfRange, isRealDate, rangeProblem } from "@shared/limits";
+import { restTimerProblem } from "@shared/restTimers";
+import * as push from "./push";
 
 // ----------------- helpers -----------------
 // Last date the server accepts: tomorrow in UTC, so a phone in a timezone ahead of
@@ -181,6 +183,63 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const unit = req.body?.unit;
     if (unit !== "lb" && unit !== "kg") return res.status(400).json({ error: "unit must be 'lb' or 'kg'" });
     res.json(storage.setWeightUnitForAll(unit));
+  });
+
+  // The tracker's two rest timers (seconds, 0 = off). Saved here so every
+  // device and every later session uses them.
+  app.post("/api/settings/rest-timers", (req, res) => {
+    const { restMainSeconds, restAccessorySeconds } = req.body ?? {};
+    if (restMainSeconds == null && restAccessorySeconds == null) {
+      return res.status(400).json({ message: "Give a rest time to save." });
+    }
+    for (const v of [restMainSeconds, restAccessorySeconds]) {
+      if (v == null) continue;
+      const problem = restTimerProblem(v);
+      if (problem) return res.status(400).json({ message: problem });
+    }
+    res.json(storage.setRestTimers({ restMainSeconds, restAccessorySeconds }));
+  });
+
+  // ---- Closed-app alerts for the rest timer (server/push.ts) ----
+  app.get("/api/push/status", (_req, res) => {
+    res.json({ publicKey: push.publicKey(), devices: storage.getPushSubscriptions().length });
+  });
+  app.post("/api/push/subscribe", (req, res) => {
+    const sub = req.body?.subscription;
+    const p256dh = sub?.keys?.p256dh, auth = sub?.keys?.auth;
+    if (!push.isPushEndpoint(sub?.endpoint) || typeof p256dh !== "string" || typeof auth !== "string" || p256dh.length > 200 || auth.length > 100) {
+      return res.status(400).json({ message: "This device did not give a usable alert address." });
+    }
+    push.rememberOrigin(req.body?.origin);
+    storage.savePushSubscription({ endpoint: sub.endpoint, p256dh, auth });
+    res.json({ ok: true, devices: storage.getPushSubscriptions().length });
+  });
+  app.post("/api/push/unsubscribe", (req, res) => {
+    if (typeof req.body?.endpoint === "string") storage.deletePushSubscription(req.body.endpoint);
+    res.json({ ok: true, devices: storage.getPushSubscriptions().length });
+  });
+  // A test alert a few seconds from now, so the app can be closed first.
+  app.post("/api/push/test", (req, res) => {
+    const delayS = Math.min(60, Math.max(0, Number(req.body?.delaySeconds) || 0));
+    if (storage.getPushSubscriptions().length === 0) {
+      return res.status(400).json({ message: "No device has alerts turned on yet." });
+    }
+    setTimeout(() => {
+      void push.sendToAll({ title: "Test alert", body: "This is how the rest timer will ring when the app is closed.", tag: "rest-timer" });
+    }, delayS * 1000);
+    res.json({ ok: true, inSeconds: delayS });
+  });
+  // The running rest: the tracker reports when it ends, and clears it on
+  // pause, dismiss, or when it finishes with the app on screen.
+  app.put("/api/rest-timer", (req, res) => {
+    if (!push.scheduleRestAlert(req.body?.endsAt, req.body?.exerciseName)) {
+      return res.status(400).json({ message: "That rest time is not usable." });
+    }
+    res.json({ ok: true });
+  });
+  app.delete("/api/rest-timer", (_req, res) => {
+    push.cancelRestAlert();
+    res.json({ ok: true });
   });
 
   // Restart plan — change start date and optionally wipe historical data
@@ -861,6 +920,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           exerciseId: st.exerciseId, exerciseName: ex?.name ?? "",
           muscleGroup: ex?.muscleGroup ?? "", equipment: ex?.equipment ?? "",
           setNumber: st.setNumber, weightLb: st.weightLb, reps: st.reps, rpe: st.rpe,
+          durationMin: st.durationMin, speed: st.speed, incline: st.incline,
           e1rm: e1rm ? Math.round(e1rm * 10) / 10 : null,
           volumeLb: (st.weightLb && st.reps) ? Math.round(st.weightLb * st.reps * 10) / 10 : null,
           isWarmup: st.isWarmup ? 1 : 0, isWorking: st.isWorking ? 1 : 0,
@@ -873,6 +933,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       "exerciseId","exerciseName","muscleGroup","equipment",
       "setNumber","weightLb","reps","rpe","e1rm","volumeLb",
       "isWarmup","isWorking","failed","notes",
+      "durationMin","speed","incline",
     ]);
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="set_logs_${Date.now()}.csv"`);
@@ -919,6 +980,9 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       { header: "Working", key: "isWorking", width: 8 },
       { header: "Failed", key: "failed", width: 8 },
       { header: "Notes", key: "notes", width: 30 },
+      { header: "Cardio min", key: "durationMin", width: 10 },
+      { header: "Speed", key: "speed", width: 8 },
+      { header: "Incline %", key: "incline", width: 10 },
     ];
     for (const s of sessions) {
       const sets = storage.getSetLogsBySession(s.id);
@@ -929,6 +993,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
           date: s.date, dayTemplate: s.dayTemplate, week: s.week, phase: s.phase,
           exerciseName: ex?.name ?? "", muscleGroup: ex?.muscleGroup ?? "", equipment: ex?.equipment ?? "",
           setNumber: st.setNumber, weightLb: st.weightLb, reps: st.reps, rpe: st.rpe,
+          durationMin: st.durationMin, speed: st.speed, incline: st.incline,
           e1rm: e1rm ? Math.round(e1rm * 10) / 10 : null,
           volumeLb: (st.weightLb && st.reps) ? Math.round(st.weightLb * st.reps * 10) / 10 : null,
           isWarmup: st.isWarmup ? "Y" : "", isWorking: st.isWorking ? "Y" : "",

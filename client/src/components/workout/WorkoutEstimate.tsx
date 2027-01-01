@@ -1,6 +1,8 @@
 import { Hourglass } from "lucide-react";
-import type { Exercise, SetLog } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
+import type { Exercise, SetLog, Settings } from "@shared/schema";
 import { estimateWorkout, formatAbout } from "@shared/workoutDuration";
+import { effectiveRestSeconds } from "@shared/restTimers";
 
 // ============================================================
 // Workout time estimate — "about how long will this take?"
@@ -12,9 +14,9 @@ import { estimateWorkout, formatAbout } from "@shared/workoutDuration";
 // ============================================================
 
 const BASIS =
-  "Estimate from the plan's sets, reps and rest times: about 3 s a rep, each exercise's own rest " +
-  "(or 2 min for the day's main lift, 90 s for other compounds, 75 s otherwise), supersets back " +
-  "to back, 90 s to change stations, and the cardio minutes as written.";
+  "Estimate from the plan's sets and reps and your rest timers: about 3 s a rep, the Main lifts or " +
+  "Accessories rest time (or an exercise's own), supersets back to back, 90 s to change stations, " +
+  "and the cardio minutes as written.";
 
 /** Working sets logged per exercise — the same rule the exercise cards use for "3/4". */
 function loggedByExercise(sets: SetLog[]): Record<number, number> {
@@ -35,7 +37,10 @@ export function WorkoutEstimate({
   completed?: boolean;
 }) {
   const inSession = sets != null;
-  const est = estimateWorkout(exercises, inSession ? loggedByExercise(sets) : {});
+  // Rest between sets is whatever the rest timer will count down for each exercise.
+  const { data: settings } = useQuery<Settings>({ queryKey: ["/api/settings"] });
+  const timed = exercises.map((e) => ({ ...e, restSeconds: effectiveRestSeconds(e, settings) }));
+  const est = estimateWorkout(timed, inSession ? loggedByExercise(sets) : {});
   if (est.totalMin <= 0) return null;
 
   const parts = [

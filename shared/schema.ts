@@ -149,7 +149,10 @@ export const exercises = sqliteTable("exercises", {
   prescribedRpeHigh: real("prescribed_rpe_high"), // e.g. 8
   progressionLb: real("progression_lb"),          // +5, +10, +2.5 — load to add when target hit
   startingLoadLb: real("starting_load_lb"),       // suggested starting load if no history
-  restSeconds: integer("rest_seconds"),           // suggested rest
+  restSeconds: integer("rest_seconds"),           // this exercise's own rest; used only while restCustom is on
+  // True once a rest time was set by hand on this exercise. While false, the
+  // exercise follows the tracker's two rest timers (shared/restTimers.ts).
+  restCustom: integer("rest_custom", { mode: "boolean" }).default(false),
   isMainLift: integer("is_main_lift", { mode: "boolean" }).default(false),
   notes: text("notes"),
   custom: integer("custom", { mode: "boolean" }).default(false),
@@ -213,6 +216,12 @@ export const setLogs = sqliteTable("set_logs", {
   isWorking: integer("is_working", { mode: "boolean" }).default(true),
   failed: integer("failed", { mode: "boolean" }).default(false),
   notes: text("notes"),
+  // Cardio entries only (exercise muscle_group = 'cardio'). The minutes are
+  // also written to reps, rounded, with weight 0, so older code that counts a
+  // logged set keeps working.
+  durationMin: real("duration_min"),
+  speed: real("speed"),                          // as shown on the machine (mph or km/h)
+  incline: real("incline"),                      // percent
 });
 export const insertSetLogSchema = createInsertSchema(setLogs).omit({ id: true });
 export type InsertSetLog = z.infer<typeof insertSetLogSchema>;
@@ -242,6 +251,10 @@ export const settings = sqliteTable("settings", {
   // Training phase picked by hand, and the first day it stops applying (shared/activePhase.ts).
   phaseOverrideId: integer("phase_override_id"),
   phaseOverrideUntil: text("phase_override_until"),
+  // The tracker's two rest timers, in seconds (0 = off). Every exercise uses
+  // one of them unless it has its own rest set by hand (exercises.restCustom).
+  restMainSeconds: integer("rest_main_seconds").default(120),
+  restAccessorySeconds: integer("rest_accessory_seconds").default(75),
 });
 
 export const insertSettingsSchema = createInsertSchema(settings).omit({ id: true });

@@ -34,6 +34,10 @@ export const LIMITS = {
     weightLb: { label: "Weight", min: 0, max: 2000, unit: "lb" },
     reps: { label: "Reps", min: 0, max: 300, whole: true },
     rpe: { label: "RPE", min: 1, max: 10 },
+    // Cardio entries.
+    durationMin: { label: "Time", min: 0, max: 600, unit: "minutes" },
+    speed: { label: "Speed", min: 0, max: 60 },
+    incline: { label: "Incline", min: -10, max: 45, unit: "%" },
   },
   session: {
     bodyweightLb: bodyWeight("Bodyweight"),
