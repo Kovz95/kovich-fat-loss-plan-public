@@ -10,6 +10,10 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { /* not JSON */ }
+  // The server sends a "declarative" message (web_push: 8030), which iPhone and
+  // Mac display without running this code at all. Anywhere else it arrives
+  // here, with the same words under `notification`.
+  if (data.notification) data = { ...data, ...data.notification };
   // A notification is always shown: iOS withdraws the subscription of an app
   // that receives pushes without showing one.
   event.waitUntil(
@@ -20,6 +24,7 @@ self.addEventListener("push", (event) => {
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       vibrate: [200, 100, 200, 100, 200],
+      silent: false,
       data: { url: "/#/workout-tracker" },
     }),
   );

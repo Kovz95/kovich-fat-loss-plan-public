@@ -7,7 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Settings } from "@shared/schema";
 import { REST_TIMER_CHOICES, formatRestClock, restTimerSeconds } from "@shared/restTimers";
-import { getAlertState, turnOffAlerts, turnOnAlerts, type AlertState } from "@/lib/push";
+import { ALERTS_CHANGED, getAlertState, serverAlertStatus, turnOffAlerts, turnOnAlerts, type AlertState, type ServerAlertStatus } from "@/lib/push";
 
 // ============================================================
 // The tracker's two rest timers, and the switch for ringing when the app is
@@ -16,6 +16,30 @@ import { getAlertState, turnOffAlerts, turnOnAlerts, type AlertState } from "@/l
 // ============================================================
 
 const TEST_DELAY_S = 10;
+
+const serviceName = (host: string) =>
+  /push\.apple\.com$/.test(host) ? "Apple" : /googleapis\.com$/.test(host) ? "Google" : /mozilla\.com$/.test(host) ? "Mozilla" : host;
+const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** One line on what the push service said to the most recent alert. */
+function lastAlertLine(last: NonNullable<ServerAlertStatus["last"]>): { text: string; bad: boolean } {
+  const what = `Last ${last.kind === "test" ? "test alert" : "rest alert"} (${clock(last.at)})`;
+  if (last.devices === 0) return { text: `${what}: not sent, no phone was registered.`, bad: true };
+  if (last.errors.length > 0) {
+    const e = last.errors[0];
+    // No status code means the request never got an answer (network), not a refusal.
+    return {
+      text: e.status
+        ? `${what}: refused by ${serviceName(e.host)} (${e.status}): ${e.reason}`
+        : `${what}: the server could not reach ${serviceName(e.host)}: ${e.reason}`,
+      bad: true,
+    };
+  }
+  return {
+    text: `${what}: sent and accepted. If nothing appeared on the phone, check its Settings, Notifications, for this app, and any Focus mode.`,
+    bad: false,
+  };
+}
 
 function TimerPicker({
   label, hint, value, testId, disabled, onChange,
@@ -71,31 +95,52 @@ export function RestTimerSettings() {
 
   const [alerts, setAlerts] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void getAlertState().then(setAlerts); }, []);
+  // Why turning on failed. Stays on screen (a toast is gone before it can be read out).
+  const [problem, setProblem] = useState<string | null>(null);
+  const [server, setServer] = useState<ServerAlertStatus | null>(null);
+  const reload = () => {
+    void getAlertState().then((s) => { setAlerts(s); if (s === "on") setProblem(null); });
+    void serverAlertStatus().then(setServer);
+  };
+  useEffect(() => {
+    reload();
+    // Coming back to the app after a test: show what the push service answered.
+    const onVisible = () => { if (document.visibilityState === "visible") reload(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(ALERTS_CHANGED, reload);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(ALERTS_CHANGED, reload);
+    };
+  }, []);
 
   const enable = async () => {
-    setBusy(true);
+    setBusy(true); setProblem(null);
     try {
       const next = await turnOnAlerts();
       setAlerts(next);
       if (next === "on") toast({ title: "Alerts on for this device", description: "The rest timer will now ring with the app closed. Use Test to hear it." });
-      else if (next === "blocked") toast({ title: "Alerts are blocked", description: "Allow notifications for this app in your phone's settings, then try again.", variant: "destructive" });
     } catch (e: any) {
-      toast({ title: "Alerts not turned on", description: e?.message ?? "Try again.", variant: "destructive" });
-    } finally { setBusy(false); }
+      setProblem(e?.message ?? "Something went wrong.");
+    } finally { setBusy(false); reload(); }
   };
   const disable = async () => {
-    setBusy(true);
-    try { setAlerts(await turnOffAlerts()); } finally { setBusy(false); }
+    setBusy(true); setProblem(null);
+    try { setAlerts(await turnOffAlerts()); } finally { setBusy(false); reload(); }
   };
   const test = async () => {
     try {
       await apiRequest("POST", "/api/push/test", { delaySeconds: TEST_DELAY_S });
       toast({ title: `Test alert in ${TEST_DELAY_S} seconds`, description: "Close the app or lock your phone now to check that it rings." });
+      // If the app stays open, still show the outcome once the alert has gone out.
+      setTimeout(reload, (TEST_DELAY_S + 4) * 1000);
     } catch (e: any) {
       toast({ title: "Test not sent", description: e?.message, variant: "destructive" });
     }
   };
+  // "On" here but the server holds no phone: the registration was lost on the way.
+  const unregistered = alerts === "on" && server != null && server.devices === 0;
+  const last = alerts === "on" && server?.last ? lastAlertLine(server.last) : null;
 
   return (
     <div className="rounded-lg border border-border bg-card/50 p-3 space-y-3" data-testid="rest-timer-settings">
@@ -126,7 +171,14 @@ export function RestTimerSettings() {
           </span>
           {alerts === "on" && (
             <>
-              <span className="text-primary">On for this device</span>
+              <span className={unregistered ? "text-chart-2" : "text-primary"} data-testid="text-alerts-on">
+                {unregistered ? "On here, but not registered" : "On for this device"}
+              </span>
+              {unregistered && (
+                <Button type="button" size="sm" className="h-7 text-xs" onClick={enable} disabled={busy} data-testid="button-alerts-fix">
+                  {busy ? "Registering…" : "Register again"}
+                </Button>
+              )}
               <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={test} data-testid="button-test-alert">
                 Test in {TEST_DELAY_S} s
               </Button>
@@ -148,6 +200,16 @@ export function RestTimerSettings() {
           {alerts === "needs-install" && "On iPhone this only works from the Home Screen app: in Safari tap Share, then Add to Home Screen, open the app from that icon and turn this on there."}
           {alerts === "unsupported" && "This browser cannot send alerts. While the app is open and on screen, the timer still beeps."}
         </p>
+        {problem && (
+          <p role="alert" data-testid="text-alert-problem" className="mt-1.5 text-[11px] leading-snug text-destructive">
+            Not turned on. {problem}
+          </p>
+        )}
+        {last && (
+          <p data-testid="text-alert-last" className={`mt-1.5 text-[11px] leading-snug ${last.bad ? "text-destructive" : "text-muted-foreground"}`}>
+            {last.text}
+          </p>
+        )}
       </div>
     </div>
   );

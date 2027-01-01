@@ -1,0 +1,58 @@
+name: Alerts report (read-only)
+
+# Run by hand. Says whether any device has turned on the rest timer's closed-app
+# alerts, and what the push services answered to the last few alerts. Opens the
+# database read-only and changes nothing.
+#
+# Prints counts, the push service's host name (for example web.push.apple.com),
+# times, and status codes. It does not print device addresses, keys, or the
+# site's address.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Setup SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.VULTR_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.VULTR_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Read alert state
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no \
+            ${{ secrets.VULTR_USER }}@${{ secrets.VULTR_HOST }} "bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/cut-plan-app
+          node - <<'NODE'
+          const Database = require("better-sqlite3");
+          const db = new Database("data.db", { readonly: true, fileMustExist: true });
+          const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
+          const out = { tables: { push_subscriptions: has("push_subscriptions"), app_kv: has("app_kv") } };
+          if (out.tables.push_subscriptions) {
+            out.devices = db.prepare("SELECT endpoint, created_at FROM push_subscriptions ORDER BY created_at").all()
+              .map((r) => { let host = "?"; try { host = new URL(r.endpoint).hostname; } catch (e) {} return { host, since: r.created_at }; });
+          }
+          if (out.tables.app_kv) {
+            const kv = (k) => (db.prepare("SELECT value FROM app_kv WHERE key = ?").get(k) || {}).value;
+            out.keysMade = !!kv("vapid_public_key") && !!kv("vapid_private_key");
+            const subject = kv("vapid_subject");
+            out.siteAddressKnown = !!subject && subject.startsWith("https://");
+            try { out.lastAlerts = JSON.parse(kv("push_last_results") || "[]"); } catch (e) { out.lastAlerts = "unreadable"; }
+          }
+          const s = db.prepare("SELECT rest_main_seconds AS main, rest_accessory_seconds AS accessory FROM settings LIMIT 1").get();
+          out.restTimers = s;
+          console.log("ALERTS_JSON " + JSON.stringify(out));
+          NODE
+          REMOTE
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -202,7 +202,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ---- Closed-app alerts for the rest timer (server/push.ts) ----
   app.get("/api/push/status", (_req, res) => {
-    res.json({ publicKey: push.publicKey(), devices: storage.getPushSubscriptions().length });
+    res.json({ publicKey: push.publicKey(), devices: storage.getPushSubscriptions().length, last: push.recentResults()[0] ?? null });
+  });
+  // Is this device's alert address the one the server holds?
+  app.post("/api/push/known", (req, res) => {
+    const endpoint = req.body?.endpoint;
+    res.json({ known: typeof endpoint === "string" && storage.getPushSubscriptions().some((s) => s.endpoint === endpoint) });
   });
   app.post("/api/push/subscribe", (req, res) => {
     const sub = req.body?.subscription;
@@ -225,7 +230,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       return res.status(400).json({ message: "No device has alerts turned on yet." });
     }
     setTimeout(() => {
-      void push.sendToAll({ title: "Test alert", body: "This is how the rest timer will ring when the app is closed.", tag: "rest-timer" });
+      void push.sendToAll({ title: "Test alert", body: "This is how the rest timer will ring when the app is closed.", tag: "rest-timer" }, "test");
     }, delayS * 1000);
     res.json({ ok: true, inSeconds: delayS });
   });

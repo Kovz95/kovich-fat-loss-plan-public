@@ -42,12 +42,54 @@ export function registerServiceWorker(): Promise<ServiceWorkerRegistration | nul
 let knownOn = false;
 export function alertsKnownOn(): boolean { return knownOn; }
 
+// "This device turned alerts on", kept on the device. The browser's own answer
+// is not enough on iPhone: after the app is reopened, getSubscription() can
+// come back empty for a device that is still subscribed, which would show the
+// switch as off again.
+const ON_FLAG = "kfl:alerts-on";
+function flag(): boolean { try { return localStorage.getItem(ON_FLAG) === "1"; } catch { return false; } }
+function setFlag(on: boolean) { try { on ? localStorage.setItem(ON_FLAG, "1") : localStorage.removeItem(ON_FLAG); } catch { /* private mode */ } }
+
+/** Other parts of the page (the switch, the timer card) listen for this to re-read the state. */
+export const ALERTS_CHANGED = "alerts-changed";
+const announce = () => window.dispatchEvent(new Event(ALERTS_CHANGED));
+
+/** A step that must not hang the button forever. */
+function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, no) => setTimeout(() => no(new Error(what)), ms))]);
+}
+const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * This device's subscription, made if it is missing. Needs notification
+ * permission already granted (then the phone asks nothing). Each failure says
+ * which step failed, because "it didn't turn on" cannot be fixed from afar.
+ */
+async function subscription(): Promise<PushSubscription> {
+  const reg = await registerServiceWorker();
+  if (!reg) throw new Error("The app's background worker could not be installed.");
+  await within(navigator.serviceWorker.ready, 10000, "The app's background worker did not start. Close the app fully, reopen it and try again.");
+  let sub = await reg.pushManager.getSubscription().catch(() => null);
+  if (sub) return sub;
+  let publicKey: string;
+  try { publicKey = (await (await apiRequest("GET", "/api/push/status")).json()).publicKey; }
+  catch (e) { throw new Error(`Could not reach the server: ${say(e)}`); }
+  try {
+    sub = await within(
+      reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }),
+      20000, "The phone did not answer the request to register for alerts.",
+    );
+  } catch (e) { throw new Error(`The phone refused to register for alerts: ${say(e)}`); }
+  return sub;
+}
+
 export async function getAlertState(): Promise<AlertState> {
   if (!supported()) return isIos() && !isStandalone() ? "needs-install" : "unsupported";
-  if (Notification.permission === "denied") { knownOn = false; return "blocked"; }
+  if (Notification.permission === "denied") { knownOn = false; setFlag(false); return "blocked"; }
+  if (Notification.permission !== "granted") { knownOn = false; return "off"; }
   const reg = await registerServiceWorker();
   const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
-  knownOn = Notification.permission === "granted" && !!sub;
+  knownOn = !!sub || flag();
   return knownOn ? "on" : "off";
 }
 
@@ -61,21 +103,24 @@ async function sendToServer(sub: PushSubscription): Promise<void> {
   await apiRequest("POST", "/api/push/subscribe", { subscription: sub.toJSON(), origin: window.location.origin });
 }
 
-/** Ask permission and subscribe. Call from a tap: browsers refuse the prompt otherwise. */
+/**
+ * Ask permission and subscribe. Call from a tap: browsers refuse the prompt
+ * otherwise. Resolves "on", or throws an Error whose message says what stopped it.
+ */
 export async function turnOnAlerts(): Promise<AlertState> {
   if (!supported()) return getAlertState();
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") return permission === "denied" ? "blocked" : "off";
-  const reg = await registerServiceWorker();
-  if (!reg) return "unsupported";
-  await navigator.serviceWorker.ready;
-  const { publicKey } = await (await apiRequest("GET", "/api/push/status")).json();
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) {
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
-  }
-  await sendToServer(sub);
+  // First thing in the tap, before any waiting: iPhone only shows its prompt then.
+  let permission: NotificationPermission;
+  try { permission = await within(Notification.requestPermission(), 120000, "The permission prompt never answered."); }
+  catch (e) { throw new Error(`The phone would not ask for notification permission: ${say(e)}`); }
+  if (permission === "denied") { setFlag(false); return "blocked"; }
+  if (permission !== "granted") throw new Error("The permission prompt was closed without choosing Allow.");
+  const sub = await subscription();
+  try { await sendToServer(sub); }
+  catch (e) { throw new Error(`The server did not accept this phone: ${say(e)}`); }
+  setFlag(true);
   knownOn = true;
+  announce();
   return "on";
 }
 
@@ -86,20 +131,43 @@ export async function turnOffAlerts(): Promise<AlertState> {
     await apiRequest("POST", "/api/push/unsubscribe", { endpoint: sub.endpoint }).catch(() => {});
     await sub.unsubscribe().catch(() => {});
   }
+  setFlag(false);
   knownOn = false;
-  return getAlertState();
+  announce();
+  return supported() && Notification.permission === "granted" ? "off" : getAlertState();
 }
 
 /**
- * On every start: if this device already has alerts on, hand the server its
- * address again. Costs one small request and repairs a server that lost it.
+ * On every start, for a device that has alerts on: make sure it still has a
+ * subscription (iPhone can lose sight of it between launches) and hand the
+ * server its address again. Quiet on failure; the switch shows the state.
  */
 export async function refreshAlerts(): Promise<void> {
   if (!supported() || Notification.permission !== "granted") return;
   const reg = await registerServiceWorker();
-  const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
-  knownOn = !!sub;
-  if (sub) await sendToServer(sub).catch(() => {});
+  const existing = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+  if (!existing && !flag()) return;          // never turned on here
+  try {
+    const sub = existing ?? await subscription();
+    await sendToServer(sub);
+    setFlag(true);
+    knownOn = true;
+  } catch { /* offline, or the phone refused: leave things as they are */ }
+}
+
+/** What the server knows: devices registered, and what happened to the last alert. */
+export type ServerAlertStatus = {
+  devices: number;
+  last: null | {
+    at: string; kind: "rest" | "test"; devices: number; accepted: number;
+    errors: { host: string; status: number | null; reason: string }[];
+  };
+};
+export async function serverAlertStatus(): Promise<ServerAlertStatus | null> {
+  try {
+    const r = await (await apiRequest("GET", "/api/push/status")).json();
+    return { devices: r.devices ?? 0, last: r.last ?? null };
+  } catch { return null; }
 }
 
 /** Back in the app: clear a "Rest complete" notification still sitting on the lock screen. */

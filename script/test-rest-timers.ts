@@ -120,6 +120,35 @@ async function alerts() {
   check("a rest that ended long ago is refused", !push.scheduleRestAlert(Date.now() - 60_000, "x"));
   check("refused times leave nothing pending", push.pendingRestAlert() === null);
 
+  console.log("What is sent, and what is remembered about it");
+  const plain = JSON.parse(push.buildPayload({ title: "T", body: "B", tag: "rest-timer" }, undefined));
+  check("without the site's address: a plain message the service worker shows", plain.title === "T" && plain.web_push === undefined);
+  const decl = JSON.parse(push.buildPayload({ title: "T", body: "B", tag: "rest-timer" }, "https://fat.example.com"));
+  check("with it: a declarative message iPhone shows by itself",
+    decl.web_push === 8030 && decl.notification.title === "T" && decl.notification.body === "B" && decl.notification.silent === false);
+  check("tapping it opens the tracker", decl.notification.navigate === "https://fat.example.com/#/workout-tracker");
+  check("the service worker can still read it", decl.title === "T" && decl.body === "B" && decl.tag === "rest-timer");
+  push.rememberOrigin("http://fat.example.com");
+  check("a plain-http address is not remembered", storage.getKv("vapid_subject") === undefined);
+  push.rememberOrigin("https://fat.example.com/some/page");
+  check("an https address is, as its origin only", storage.getKv("vapid_subject") === "https://fat.example.com");
+
+  const newest = push.recentResults()[0];
+  check("the last alert is on record: sent to 1 device and accepted",
+    newest?.kind === "rest" && newest.devices === 1 && newest.accepted === 1 && newest.errors.length === 0, JSON.stringify(newest));
+  push.setSenderForTests(async () => { throw Object.assign(new Error("Forbidden"), { statusCode: 403, body: '{"reason":"BadJwtToken"}' }); });
+  await push.sendToAll({ title: "Test alert", body: "x", tag: "rest-timer" }, "test");
+  const refused = push.recentResults()[0];
+  check("a refusal is on record with the service, the code and its reason",
+    refused.kind === "test" && refused.accepted === 0 && refused.errors[0]?.host === "web.push.apple.com" &&
+    refused.errors[0]?.status === 403 && /BadJwtToken/.test(refused.errors[0]?.reason), JSON.stringify(refused));
+  check("a refused device is kept (only 404 / 410 removes it)", storage.getPushSubscriptions().length === 1);
+  storage.deletePushSubscription("https://web.push.apple.com/phone");
+  await push.sendToAll({ title: "Test alert", body: "x", tag: "rest-timer" }, "test");
+  check("an alert with no device registered is on record as such", push.recentResults()[0].devices === 0);
+  for (let i = 0; i < 15; i++) await push.sendToAll({ title: "t", body: "x", tag: "rest-timer" }, "test");
+  check("only the last 10 results are kept", push.recentResults().length === 10);
+
   console.log("Settings and stored fields");
   const before = storage.getSettings();
   check("new installs start at the default timers",

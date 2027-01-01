@@ -61,6 +61,50 @@ export function rememberOrigin(origin: unknown): void {
 export type Alert = { title: string; body: string; tag: string };
 type Sender = (sub: PushSub, payload: string) => Promise<void>;
 
+/**
+ * The message as sent. Where the site's address is known it is a "declarative"
+ * push (Push API, web_push: 8030): iPhone and Mac then show the notification
+ * themselves, without having to wake the app's service worker, which is the
+ * step that most often fails on iOS. Browsers that don't know the format hand
+ * the same JSON to the service worker, which reads title / body / tag from it.
+ */
+export function buildPayload(alert: Alert, origin: string | undefined): string {
+  if (!origin) return JSON.stringify(alert);
+  return JSON.stringify({
+    web_push: 8030,
+    notification: {
+      title: alert.title,
+      body: alert.body,
+      tag: alert.tag,
+      navigate: `${origin}/#/workout-tracker`,
+      silent: false,
+    },
+    ...alert,
+  });
+}
+
+// ---- What happened to the last few alerts ---------------------------------
+// Kept in data.db so the tracker can say "accepted by Apple" or show the
+// refusal, instead of an alert silently not arriving.
+export type SendResult = {
+  at: string;                 // ISO time
+  kind: "rest" | "test";
+  devices: number;            // devices it was sent to
+  accepted: number;           // the push service said yes
+  errors: { host: string; status: number | null; reason: string }[];
+};
+const KV_RESULTS = "push_last_results";
+const KEEP_RESULTS = 10;
+export function recentResults(): SendResult[] {
+  try { return JSON.parse(storage.getKv(KV_RESULTS) ?? "[]"); } catch { return []; }
+}
+function record(r: SendResult): void {
+  storage.setKv(KV_RESULTS, JSON.stringify([r, ...recentResults()].slice(0, KEEP_RESULTS)));
+  console.log(`[push] ${r.kind}: ${r.devices} device(s), ${r.accepted} accepted` +
+    r.errors.map((e) => `, ${e.host} ${e.status ? `refused ${e.status}` : "not reached"}: ${e.reason}`).join(""));
+}
+const hostOf = (endpoint: string) => { try { return new URL(endpoint).hostname; } catch { return "?"; } };
+
 const realSender: Sender = async (sub, payload) => {
   const k = keys();
   await webpush.sendNotification(
@@ -77,20 +121,22 @@ let sender: Sender = realSender;
 /** Tests swap the network call out. */
 export function setSenderForTests(s: Sender | null): void { sender = s ?? realSender; }
 
-/** Send one alert to every device. Returns how many accepted it. */
-export async function sendToAll(alert: Alert): Promise<{ sent: number; failed: number }> {
-  const payload = JSON.stringify(alert);
-  let sent = 0, failed = 0;
-  for (const sub of storage.getPushSubscriptions()) {
-    try { await sender(sub, payload); sent++; }
+/** Send one alert to every device, and record what the push services answered. */
+export async function sendToAll(alert: Alert, kind: SendResult["kind"] = "rest"): Promise<{ sent: number; failed: number }> {
+  const payload = buildPayload(alert, storage.getKv(KV_SUBJECT));
+  const subs = storage.getPushSubscriptions();
+  const result: SendResult = { at: new Date().toISOString(), kind, devices: subs.length, accepted: 0, errors: [] };
+  for (const sub of subs) {
+    try { await sender(sub, payload); result.accepted++; }
     catch (e: any) {
-      failed++;
+      const status = typeof e?.statusCode === "number" ? e.statusCode : null;
+      result.errors.push({ host: hostOf(sub.endpoint), status, reason: String(e?.body || e?.message || e).slice(0, 200) });
       // 404 / 410: the device dropped this subscription (app removed, alerts turned off).
-      if (e?.statusCode === 404 || e?.statusCode === 410) storage.deletePushSubscription(sub.endpoint);
-      else console.error("[push] send failed:", e?.statusCode ?? "", e?.body || e?.message || e);
+      if (status === 404 || status === 410) storage.deletePushSubscription(sub.endpoint);
     }
   }
-  return { sent, failed };
+  record(result);
+  return { sent: result.accepted, failed: result.errors.length };
 }
 
 // ---- The one pending rest alert ------------------------------------------
