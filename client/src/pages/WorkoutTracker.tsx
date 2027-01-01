@@ -310,7 +310,8 @@ export default function WorkoutTracker() {
                 Recovery version: loaded hinges (bent-over rows, deadlifts, stiff-leg deadlifts),
                 bar-loaded squats and lunges, leg press, hack squat, hanging knee raises and
                 decline sit-ups are swapped for spine-neutral movements in the same slot, with
-                the same sets and reps. Each swapped exercise says in its notes what it replaces,
+                the same sets and reps. The one exception is Day 1&apos;s bent-over barbell row, which
+                you chose in place of the chest-supported dumbbell row. Each swapped exercise says in its notes what it replaces,
                 and kept exercises that need a set-up change carry a &ldquo;Recovery:&rdquo; note.
                 These swaps follow the app&apos;s Recovery rules; your coach did not write them,
                 and your clinician&apos;s restrictions come first. Switch back to Coach when you

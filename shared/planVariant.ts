@@ -163,7 +163,7 @@ export const DAY_FOCUS: Record<PlanVariant, Record<string, string>> = {
   // Same days as the coach plan. The text names muscle groups only, never a
   // lift, so it cannot describe a movement the recovery rules remove.
   coach_recovery: {
-    "Day 1": "Back + biceps, chest-supported rows \u2014 cardio 30 min",
+    "Day 1": "Back + biceps \u2014 cardio 30 min",
     "Day 2": "Chest, shoulders + triceps \u2014 cardio 30 min",
     "Day 3": "Legs, quad focus, no bar on the back \u2014 cardio 20 min",
     "Day 4": "Back + biceps, chest-supported rows \u2014 cardio 25 min",
