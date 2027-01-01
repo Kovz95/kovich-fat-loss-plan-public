@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { X as XIcon, Timer, Pause, Play } from "lucide-react";
-import { alertsKnownOn, clearShownAlerts, reportRestToServer } from "@/lib/push";
+import { ALERTS_CHANGED, alertsKnownOn, clearShownAlerts, getAlertState, reportRestToServer, turnOnAlerts, type AlertState } from "@/lib/push";
 
 // ============================================================
 // REST TIMER — floating countdown, started by the "start-rest-timer" event.
@@ -114,6 +114,26 @@ export function RestTimer() {
   const [state, setState] = useState<RestState>(() => readRestState());
   const [now, setNow] = useState(() => Date.now());
   const beepedRef = useRef<boolean>(false);
+
+  // Whether this device will ring with the app closed. While it won't, the
+  // card says so and offers the switch, since a rest is when it matters.
+  const [alerts, setAlerts] = useState<AlertState | null>(null);
+  const [alertProblem, setAlertProblem] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => { void getAlertState().then(setAlerts); };
+    read();
+    window.addEventListener(ALERTS_CHANGED, read);
+    return () => window.removeEventListener(ALERTS_CHANGED, read);
+  }, []);
+  const turnOn = async () => {
+    setAlertProblem(null);
+    try {
+      const next = await turnOnAlerts();
+      setAlerts(next);
+      // A rest is already counting down: tell the server about it now.
+      if (next === "on") reportToServer(readRestState());
+    } catch (e: any) { setAlertProblem(e?.message ?? "Could not turn alerts on."); }
+  };
 
   // Listen for new rest-timer starts dispatched by ExerciseBlock.
   useEffect(() => {
@@ -255,6 +275,19 @@ export function RestTimer() {
             <XIcon className="w-3 h-3" />
           </Button>
         </div>
+        {(alerts === "off" || alerts === "blocked") && !showAlert && (
+          <div className="mt-2 border-t border-border pt-2 text-[11px] leading-snug text-muted-foreground" data-testid="rest-timer-alert-hint">
+            {alerts === "off" ? (
+              <>
+                Won&apos;t ring if you close the app.{" "}
+                <button type="button" onClick={turnOn} className="font-medium text-primary hover:underline" data-testid="button-timer-alerts-on">
+                  Turn on alerts
+                </button>
+              </>
+            ) : "Won't ring if you close the app: notifications are blocked for it in your phone's settings."}
+            {alertProblem && <span role="alert" className="mt-1 block text-destructive">{alertProblem}</span>}
+          </div>
+        )}
       </div>
     </div>
   );

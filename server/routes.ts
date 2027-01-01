@@ -202,7 +202,12 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ---- Closed-app alerts for the rest timer (server/push.ts) ----
   app.get("/api/push/status", (_req, res) => {
-    res.json({ publicKey: push.publicKey(), devices: storage.getPushSubscriptions().length });
+    res.json({ publicKey: push.publicKey(), devices: storage.getPushSubscriptions().length, last: push.recentResults()[0] ?? null });
+  });
+  // Is this device's alert address the one the server holds?
+  app.post("/api/push/known", (req, res) => {
+    const endpoint = req.body?.endpoint;
+    res.json({ known: typeof endpoint === "string" && storage.getPushSubscriptions().some((s) => s.endpoint === endpoint) });
   });
   app.post("/api/push/subscribe", (req, res) => {
     const sub = req.body?.subscription;
@@ -225,7 +230,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       return res.status(400).json({ message: "No device has alerts turned on yet." });
     }
     setTimeout(() => {
-      void push.sendToAll({ title: "Test alert", body: "This is how the rest timer will ring when the app is closed.", tag: "rest-timer" });
+      void push.sendToAll({ title: "Test alert", body: "This is how the rest timer will ring when the app is closed.", tag: "rest-timer" }, "test");
     }, delayS * 1000);
     res.json({ ok: true, inSeconds: delayS });
   });
@@ -777,6 +782,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const problem = isRealDate(parsed.data.date) ? rangeProblem("session", parsed.data) : "Pick a valid date.";
     if (problem) return res.status(400).json({ message: problem });
     res.json(storage.createWorkoutSession(parsed.data));
+  });
+  // Sets typed under the wrong unit: keep the numbers, change the unit
+  // (100 lb becomes 100 kg), for one exercise in this session.
+  app.post("/api/workout-sessions/:id/relabel-unit", sessionExists, (req, res) => {
+    const { exerciseId, from, to } = req.body ?? {};
+    const isUnit = (u: unknown) => u === "lb" || u === "kg";
+    if (!isUnit(from) || !isUnit(to) || from === to) return res.status(400).json({ message: "Pick lb to kg or kg to lb." });
+    if (!Number.isInteger(exerciseId) || !storage.getExerciseById(exerciseId)) {
+      return res.status(404).json({ message: "This exercise no longer exists." });
+    }
+    const done = storage.relabelSessionExerciseUnit(parseInt(req.params.id), exerciseId, from, to);
+    if (done.problem) return res.status(400).json({ message: done.problem });
+    res.json({ ok: true, sets: done.sets, unit: to });
   });
   app.patch("/api/workout-sessions/:id", sessionExists, (req, res) => {
     const problem = "date" in (req.body ?? {}) && !isRealDate(req.body.date) ? "Pick a valid date." : rangeProblem("session", req.body ?? {});

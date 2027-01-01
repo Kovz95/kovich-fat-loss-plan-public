@@ -120,6 +120,10 @@ use and kept in `data.db` (`app_kv`), so there is nothing to configure. It needs
 has to be opened from its Home Screen icon (Share, then Add to Home Screen) on iOS 16.4 or later. The sound is the
 phone's own notification sound, so a phone on silent or in a Focus mode stays quiet.
 
+The message is a declarative push (`web_push: 8030`), which iPhone shows without waking the service worker. What the
+push service answered to the last few alerts is kept in `app_kv` and shown under the switch; the **Alerts report
+(read-only)** workflow prints the same, with the number of registered devices, and no addresses or keys.
+
 Cardio lines are logged as time, speed and incline (`set_logs.duration_min`, `speed`, `incline`).
 
 ## HTTPS

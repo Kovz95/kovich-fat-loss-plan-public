@@ -8,6 +8,7 @@
 import {
   lbToKg, kgToLb, displayWeight, parseDisplayWeight, otherUnitWeight,
   plateMathLb, plateMathKg, snapToLoad, prefillWeight, plateMathFor, convertDraftWeight, trimWeight, textInUnit, wholeOrNull, plateRoundLb, plateRoundKg } from "../client/src/components/workout/units";
+import { relabelWeightLb, numberInUnit } from "../shared/units";
 
 let failures = 0;
 function check(name: string, cond: boolean, detail = "") {
@@ -91,6 +92,17 @@ check("0 is kept as 0, not blank", wholeOrNull("0") === 0);
 check("200 → 200", wholeOrNull("200") === 200);
 check("blank → nothing saved", wholeOrNull("") === null);
 check("unreadable or negative → nothing saved", wholeOrNull("abc") === null && wholeOrNull("-5") === null);
+
+console.log("Keep the number, change the unit (sets typed under the wrong unit)");
+check("100 logged as lb, meant as kg: becomes 100 kg", near(relabelWeightLb(100, "lb", "kg"), kgToLb(100)));
+check("and it shows as 100.0 in kg", displayWeight(relabelWeightLb(100, "lb", "kg"), "kg") === "100.0");
+check("100 logged as kg, meant as lb: becomes 100 lb", near(relabelWeightLb(kgToLb(100), "kg", "lb"), 100));
+check("it is not a conversion: 100 lb does not become 45.4 kg", !near(relabelWeightLb(100, "lb", "kg"), 100));
+check("there and back returns the original weight", near(relabelWeightLb(relabelWeightLb(137.5, "lb", "kg"), "kg", "lb"), 137.5));
+check("a quarter-kilo number survives: 61.25 kg to 61.25 lb", near(relabelWeightLb(kgToLb(61.25), "kg", "lb"), 61.25));
+check("bodyweight (0) stays 0", relabelWeightLb(0, "lb", "kg") === 0);
+check("same unit changes nothing", relabelWeightLb(135, "lb", "lb") === 135);
+check("the number read back is clean after a round trip", numberInUnit(kgToLb(102.5), "kg") === 102.5);
 
 console.log("Plate calculator rounds to what the plates can make");
 check("227 lb → 225", plateRoundLb(227) === 225);

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1355,10 +1355,17 @@ function ExerciseBlock({
   const setDraftWeight = (text: string) => {       // the user typing
     setDraftSeedLb(null); setDraftExactLb(null); setDraftWeightText(text);
   };
+  // Set just before a "keep the numbers" unit change: a typed weight then stays
+  // as typed and is read in the new unit, instead of being converted.
+  const keepNumberRef = useRef(false);
   if (draftUnit !== unit) {                         // unit switched (main switch or this exercise's own)
     setDraftUnit(unit);
+    const keepNumber = keepNumberRef.current;
+    keepNumberRef.current = false;
     if (draftWeight) {
-      if (draftSeedLb != null) {
+      if (keepNumber && draftSeedLb == null) {
+        setDraftExactLb(null);                       // "100" stays "100", now in the new unit
+      } else if (draftSeedLb != null) {
         setDraftWeightText(prefillWeight(draftSeedLb, unit, exercise.equipment));
       } else {
         const c = convertDraftWeight(draftWeight, draftUnit, unit, draftExactLb);
@@ -1445,6 +1452,43 @@ function ExerciseBlock({
     },
     onError: (e: any) => toast({ title: "Set not logged", description: e.message, variant: "destructive" }),
   });
+
+  // "I typed these in the other unit": keep every number, change the unit
+  // (100 lb becomes 100 kg). This session's sets of this exercise only.
+  const otherUnit: "lb" | "kg" = unit === "lb" ? "kg" : "lb";
+  const relabelUnit = useMutation({
+    mutationFn: async () => {
+      keepNumberRef.current = true;
+      const res = await apiRequest("POST", `/api/workout-sessions/${sessionId}/relabel-unit`, { exerciseId: exercise.id, from: unit, to: otherUnit });
+      return res.json() as Promise<{ sets: number; unit: "lb" | "kg" }>;
+    },
+    onSuccess: (done) => {
+      queryClient.invalidateQueries({ queryKey: [`/api/workout-sessions/${sessionId}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/set-logs"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+      refreshExerciseStats();
+      toast({
+        title: `${exercise.name} is now in ${done.unit}`,
+        description: done.sets > 0 ? `${done.sets} ${done.sets === 1 ? "set" : "sets"} kept the same ${done.sets === 1 ? "number" : "numbers"}, now in ${done.unit}.` : "Numbers you type now are read in that unit.",
+      });
+    },
+    onError: (e: any) => {
+      keepNumberRef.current = false;
+      toast({ title: "Unit not changed", description: e.message, variant: "destructive" });
+    },
+  });
+  const confirmRelabelUnit = () => {
+    const weighted = sets.filter((s) => s.weightLb != null);
+    if (weighted.length > 0) {
+      const example = displayWeight(weighted[0].weightLb, unit);
+      const ok = window.confirm(
+        `Change ${weighted.length === 1 ? "the set" : `all ${weighted.length} sets`} of ${exercise.name} in this session from ${unit} to ${otherUnit}, keeping the numbers?\n\n` +
+        `${example} ${unit} becomes ${example} ${otherUnit}. Nothing is converted. Earlier sessions are not changed.`,
+      );
+      if (!ok) return;
+    }
+    relabelUnit.mutate();
+  };
 
   const deleteSet = useMutation({
     mutationFn: async (id: number) => { await apiRequest("DELETE", `/api/set-logs/${id}`); },
@@ -1893,6 +1937,22 @@ function ExerciseBlock({
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {/* Typed under the wrong unit: keep the numbers, change the unit */}
+          {(sets.some((s) => s.weightLb != null) || draftWeight) && (
+            <div className="text-[11px] text-muted-foreground">
+              Typed in {otherUnit}?{" "}
+              <button
+                type="button"
+                data-testid={`button-relabel-unit-${exercise.id}`}
+                onClick={confirmRelabelUnit}
+                disabled={relabelUnit.isPending}
+                className="font-medium text-primary hover:underline disabled:opacity-50"
+              >
+                Change {unit} to {otherUnit}, keep the numbers
+              </button>
             </div>
           )}
 
