@@ -106,6 +106,22 @@ Any change must leave the live DB, this repo, and the v3.5 protocol document in 
 
 **`cut_plan_complete.pdf` is retired** (2026-08-19) and is no longer part of that parity rule. It described a 52-week fat-loss-only program with 7 phases (Cut 1-4 + Break 1-3) and a different baseline; the live program is a 154-week recomposition with 18 phases. Its phase names no longer resolve against the database. Archived under `archive/retired-docs/` with a full diff and the open FFM-baseline discrepancy documented — see that README before reviving any figure from it.
 
+## Rest timers and closed-app alerts
+
+The workout tracker has two rest timers, set at the top of the page: **Main lifts** (the day's main lift and other
+compound lifts) and **Accessories** (isolation and accessory work). They are saved in `settings`, so they apply to every
+exercise of that kind, on every device and in every later session. An exercise can still have its own rest time
+(`exercises.rest_custom`); cardio lines have no timer. The rules are in `shared/restTimers.ts`.
+
+A web page cannot make a sound once the phone has put it to sleep, so ringing with the app closed is done by the server:
+the tracker reports when the running rest ends (`PUT /api/rest-timer`), and `server/push.ts` sends a push notification
+at that moment to every device that turned alerts on. `client/public/sw.js` shows it. The signing keys are made on first
+use and kept in `data.db` (`app_kv`), so there is nothing to configure. It needs HTTPS, and on iPhone or iPad the app
+has to be opened from its Home Screen icon (Share, then Add to Home Screen) on iOS 16.4 or later. The sound is the
+phone's own notification sound, so a phone on silent or in a Focus mode stays quiet.
+
+Cardio lines are logged as time, speed and incline (`set_logs.duration_min`, `speed`, `incline`).
+
 ## HTTPS
 
 The app is served over HTTPS by the web server already running on the host. The one-off workflow that set this up

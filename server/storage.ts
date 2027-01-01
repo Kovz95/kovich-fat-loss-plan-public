@@ -279,6 +279,43 @@ CREATE INDEX IF NOT EXISTS idx_exercise_library_muscle ON exercise_library(muscl
 CREATE INDEX IF NOT EXISTS idx_exercise_library_archived ON exercise_library(archived);
 `);
 
+// ---------------------------------------------------------------------------
+// Rest timers, cardio entries and closed-app alerts (all idempotent). These sit
+// after the exercises rebuild above so a rebuilt table still gets the column.
+// ---------------------------------------------------------------------------
+for (const col of ["rest_main_seconds INTEGER DEFAULT 120", "rest_accessory_seconds INTEGER DEFAULT 75"]) {
+  try { sqlite.exec(`ALTER TABLE settings ADD COLUMN ${col}`); } catch (e) { /* column already exists */ }
+}
+for (const col of ["duration_min REAL", "speed REAL", "incline REAL"]) {
+  try { sqlite.exec(`ALTER TABLE set_logs ADD COLUMN ${col}`); } catch (e) { /* column already exists */ }
+}
+try {
+  sqlite.exec(`ALTER TABLE exercises ADD COLUMN rest_custom INTEGER DEFAULT 0`);
+  // First run only (the ALTER above throws on every later start). The coach
+  // plans were seeded with no rest time, apart from the 60 s neck work, so a
+  // rest stored on one of their exercises was typed in by hand: keep it as that
+  // exercise's own rest. The other plans' seeded rests cannot be told apart
+  // from hand-set ones and move to the two timers.
+  sqlite.exec(`
+    UPDATE exercises SET rest_custom = 1
+    WHERE plan_variant IN ('coach', 'coach_recovery')
+      AND rest_seconds IS NOT NULL
+      AND NOT (muscle_group = 'neck' AND rest_seconds = 60)
+  `);
+} catch (e) { /* column already exists */ }
+sqlite.exec(`
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint TEXT PRIMARY KEY,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_kv (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`);
+
 export const db = drizzle(sqlite);
 
 // Parse a phase's `rpeTarget` string like "7-8" / "8-9" / "5-6" into [low, high].
@@ -357,6 +394,9 @@ if (!existingTrainingPhase) {
   console.log(`Seeded ${planSeed.phases.length} training phases starting ${programStart}`);
 }
 
+/** A browser's push address and keys, as the Push API hands them over. */
+export type PushSub = { endpoint: string; p256dh: string; auth: string };
+
 export interface IStorage {
   // Daily
   getDailyLogs(): DailyLog[];
@@ -382,6 +422,13 @@ export interface IStorage {
   getSettings(): Settings;
   updateSettings(s: InsertSettings): Settings;
   setWeightUnitForAll(unit: "lb" | "kg"): { settings: Settings; unpinned: number };
+  setRestTimers(t: { restMainSeconds?: number; restAccessorySeconds?: number }): Settings;
+  // Closed-app alerts
+  getPushSubscriptions(): PushSub[];
+  savePushSubscription(s: PushSub): void;
+  deletePushSubscription(endpoint: string): void;
+  getKv(key: string): string | undefined;
+  setKv(key: string, value: string): void;
   // Exercises
   getExercises(): Exercise[];
   getExercisesAllVariants(): Exercise[];
@@ -533,6 +580,36 @@ export class DatabaseStorage implements IStorage {
     })();
   }
 
+  setRestTimers(t: { restMainSeconds?: number; restAccessorySeconds?: number }): Settings {
+    const existing = db.select().from(settings).get();
+    if (!existing) throw new Error("settings row missing");
+    const patch: Partial<InsertSettings> = {};
+    if (t.restMainSeconds != null) patch.restMainSeconds = t.restMainSeconds;
+    if (t.restAccessorySeconds != null) patch.restAccessorySeconds = t.restAccessorySeconds;
+    if (Object.keys(patch).length === 0) return existing;
+    return db.update(settings).set(patch).where(eq(settings.id, existing.id)).returning().get();
+  }
+
+  // ========================= CLOSED-APP ALERTS =========================
+  getPushSubscriptions(): PushSub[] {
+    return sqlite.prepare("SELECT endpoint, p256dh, auth FROM push_subscriptions ORDER BY created_at").all() as PushSub[];
+  }
+  savePushSubscription(s: PushSub): void {
+    sqlite.prepare(`
+      INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth
+    `).run(s.endpoint, s.p256dh, s.auth, new Date().toISOString());
+  }
+  deletePushSubscription(endpoint: string): void {
+    sqlite.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").run(endpoint);
+  }
+  getKv(key: string): string | undefined {
+    return (sqlite.prepare("SELECT value FROM app_kv WHERE key = ?").get(key) as { value: string } | undefined)?.value;
+  }
+  setKv(key: string, value: string): void {
+    sqlite.prepare("INSERT INTO app_kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+  }
+
   // ============================ EXERCISES ============================
   /**
    * Active, non-archived exercises for the CURRENTLY ACTIVE plan variant only.
@@ -630,12 +707,15 @@ export class DatabaseStorage implements IStorage {
   }
   getWorkoutDays(): WorkoutDay[] {
     // A session only counts once a set has been logged in it: starting a
-    // session and leaving it empty is not a workout. Warm-ups alone don't count.
+    // session and leaving it empty is not a workout. Warm-ups alone don't count,
+    // and neither does a session with only its cardio line filled in.
     const rows = sqlite.prepare(`
       SELECT ws.date AS date, ws.day_template AS label, COUNT(sl.id) AS sets
       FROM workout_sessions ws
       JOIN set_logs sl ON sl.session_id = ws.id
+      LEFT JOIN exercises ex ON ex.id = sl.exercise_id
       WHERE COALESCE(sl.is_warmup, 0) = 0 AND sl.reps IS NOT NULL
+        AND LOWER(COALESCE(ex.muscle_group, '')) <> 'cardio'
       GROUP BY ws.id
       ORDER BY ws.date ASC, ws.id ASC
     `).all() as Array<{ date: string; label: string | null; sets: number }>;
@@ -662,6 +742,7 @@ export class DatabaseStorage implements IStorage {
     return rows.map(r => ({
       id: r.id, sessionId: r.session_id, exerciseId: r.exercise_id, setNumber: r.set_number,
       weightLb: r.weight_lb, reps: r.reps, rpe: r.rpe,
+      durationMin: r.duration_min ?? null, speed: r.speed ?? null, incline: r.incline ?? null,
       isWarmup: !!r.is_warmup, isWorking: !!r.is_working, failed: !!r.failed,
       notes: r.notes, sessionDate: r.sessionDate,
     }));

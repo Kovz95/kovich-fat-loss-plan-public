@@ -13,7 +13,7 @@ const MAX_AGE_S = 60 * 60 * 24 * 180; // 180 days
 // /api/ingest/health is open only to answer old iPhone Shortcuts that Apple Health sync is off.
 const OPEN_PATHS = new Set(["/api/health", "/api/login", "/api/logout", "/login", "/api/ingest/health",
   // Home-screen app icon and manifest: iOS may fetch these without the session cookie.
-  "/manifest.webmanifest", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/favicon.png"]);
+  "/sw.js", "/manifest.webmanifest", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/favicon.png"]);
 
 // Brute-force brake: 10 failed attempts per IP per 15 minutes.
 const WINDOW_MS = 15 * 60 * 1000;
