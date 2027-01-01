@@ -12,7 +12,7 @@ import type {
   Settings, InsertSettings,
   Exercise, InsertExercise,
   WorkoutSession, InsertWorkoutSession,
-  SetLog, InsertSetLog,
+  SetLog, InsertSetLog, WorkoutDay,
   WorkoutTemplate, InsertWorkoutTemplate,
   TrainingPhase, InsertTrainingPhase,
   ExerciseLibrary, InsertExerciseLibrary,
@@ -401,6 +401,7 @@ export interface IStorage {
   // Sets
   getSetLogsBySession(sessionId: number): SetLog[];
   getAllSetLogs(): SetLog[];
+  getWorkoutDays(): WorkoutDay[];
   getLastWorkingSetsForExercise(exerciseId: number, limit: number): Array<SetLog & { sessionDate: string }>;
   createSetLog(s: InsertSetLog): SetLog;
   updateSetLog(id: number, s: Partial<InsertSetLog>): SetLog;
@@ -626,6 +627,26 @@ export class DatabaseStorage implements IStorage {
   }
   getAllSetLogs(): SetLog[] {
     return db.select().from(setLogs).orderBy(asc(setLogs.sessionId), asc(setLogs.exerciseId), asc(setLogs.setNumber)).all();
+  }
+  getWorkoutDays(): WorkoutDay[] {
+    // A session only counts once a set has been logged in it: starting a
+    // session and leaving it empty is not a workout. Warm-ups alone don't count.
+    const rows = sqlite.prepare(`
+      SELECT ws.date AS date, ws.day_template AS label, COUNT(sl.id) AS sets
+      FROM workout_sessions ws
+      JOIN set_logs sl ON sl.session_id = ws.id
+      WHERE COALESCE(sl.is_warmup, 0) = 0 AND sl.reps IS NOT NULL
+      GROUP BY ws.id
+      ORDER BY ws.date ASC, ws.id ASC
+    `).all() as Array<{ date: string; label: string | null; sets: number }>;
+    const byDate = new Map<string, WorkoutDay>();
+    for (const r of rows) {
+      const day = byDate.get(r.date) ?? { date: r.date, sets: 0, labels: [] };
+      day.sets += r.sets;
+      if (r.label && !day.labels.includes(r.label)) day.labels.push(r.label);
+      byDate.set(r.date, day);
+    }
+    return Array.from(byDate.values());
   }
   getLastWorkingSetsForExercise(exerciseId: number, limit = 20, exceptSessionId?: number): Array<SetLog & { sessionDate: string }> {
     // Join with workout_sessions to get session date; only working sets, newest first.

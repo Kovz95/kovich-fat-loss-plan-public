@@ -45,7 +45,8 @@ export default function WeeklyReviewPage() {
   const weekLogs = useMemo(() => logs.filter(l => l.week === week), [logs, week]);
   const prevWeekLogs = useMemo(() => logs.filter(l => l.week === week - 1), [logs, week]);
 
-  // Count a day the way the Daily Log calendar does: weight and calories both in.
+  // Count the days that feed the averages below: weight and calories both in.
+  // (The Daily Log calendar also asks for a weight session on training days.)
   const daysLogged = weekLogs.filter(l => logStatus(l) === "logged").length;
   const daysPartial = weekLogs.length - daysLogged;
 
