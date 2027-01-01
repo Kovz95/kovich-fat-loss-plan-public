@@ -175,6 +175,31 @@ async function alerts() {
   const own = storage.updateExercise(lift.id, { restSeconds: 240, restCustom: true } as any);
   check("an exercise's own rest is stored with its flag", own.restSeconds === 240 && own.restCustom === true);
 
+  console.log("Keep the numbers, change the unit (one exercise, one session)");
+  const s2 = storage.createWorkoutSession({ date: "2027-01-03", dayTemplate: lift.dayTemplate, completed: false } as any);
+  const other = storage.getExercises().find((e) => !isCardioExercise(e) && e.id !== lift.id)!;
+  const a = storage.createSetLog({ sessionId: s2.id, exerciseId: lift.id, setNumber: 1, weightLb: 100, reps: 8 } as any);
+  const b2 = storage.createSetLog({ sessionId: s2.id, exerciseId: lift.id, setNumber: 2, weightLb: 102.5, reps: 6 } as any);
+  const bw = storage.createSetLog({ sessionId: s2.id, exerciseId: lift.id, setNumber: 3, weightLb: null, reps: 6 } as any);
+  const elsewhere = storage.createSetLog({ sessionId: s2.id, exerciseId: other.id, setNumber: 1, weightLb: 100, reps: 8 } as any);
+  const earlier = storage.getSetLogsBySession(session.id).find((x) => x.exerciseId === lift.id)!;
+  const done = storage.relabelSessionExerciseUnit(s2.id, lift.id, "lb", "kg");
+  const kg = 2.20462262185;
+  const near = (x: number | null | undefined, y: number) => x != null && Math.abs(x - y) < 1e-6;
+  check("both weighted sets are relabelled", done.sets === 2 && !done.problem);
+  check("100 lb is now 100 kg", near(storage.getSetLogById(a.id)!.weightLb, 100 * kg));
+  check("102.5 lb is now 102.5 kg", near(storage.getSetLogById(b2.id)!.weightLb, 102.5 * kg));
+  check("a set with no weight is left alone", storage.getSetLogById(bw.id)!.weightLb === null);
+  check("another exercise in the session is untouched", storage.getSetLogById(elsewhere.id)!.weightLb === 100);
+  check("the same exercise in an earlier session is untouched", storage.getSetLogById(earlier.id)!.weightLb === 100);
+  check("the exercise now shows in kg", (storage.getExerciseById(lift.id) as any).preferredUnit === "kg");
+  storage.relabelSessionExerciseUnit(s2.id, lift.id, "kg", "lb");
+  check("changing back restores the weights", near(storage.getSetLogById(a.id)!.weightLb, 100) && near(storage.getSetLogById(b2.id)!.weightLb, 102.5));
+  const heavy = storage.createSetLog({ sessionId: s2.id, exerciseId: other.id, setNumber: 2, weightLb: 1500, reps: 1 } as any);
+  const refusedUnit = storage.relabelSessionExerciseUnit(s2.id, other.id, "lb", "kg");
+  check("a weight that would pass the limit is refused, and nothing changes",
+    !!refusedUnit.problem && storage.getSetLogById(heavy.id)!.weightLb === 1500 && storage.getSetLogById(elsewhere.id)!.weightLb === 100, JSON.stringify(refusedUnit));
+
   push.setSenderForTests(null);
 }
 

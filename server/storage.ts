@@ -24,6 +24,8 @@ import planSeed from "./planSeed.json";
 import { EXERCISE_LIBRARY } from "./exerciseLibrary";
 import { PHASE_SCHEDULE, weekStartDate, weekEndDate, weekAndPhase, moveReviewWeek, moveScanWeek, phaseDates } from "@shared/phaseSchedule";
 import { isDeficitPhase, overrideUntil, resolvePhase, scheduledPhase } from "@shared/activePhase";
+import { numberInUnit, relabelWeightLb, type WeightUnit } from "@shared/units";
+import { rangeProblem } from "@shared/limits";
 
 /** Today's date where the user is (APP_TIMEZONE), not in UTC. */
 const todayInAppZone = () => new Intl.DateTimeFormat("en-CA", { timeZone: process.env.APP_TIMEZONE || "Europe/London" }).format(new Date());
@@ -449,6 +451,7 @@ export interface IStorage {
   getSetLogsBySession(sessionId: number): SetLog[];
   getAllSetLogs(): SetLog[];
   getWorkoutDays(): WorkoutDay[];
+  relabelSessionExerciseUnit(sessionId: number, exerciseId: number, from: WeightUnit, to: WeightUnit): { sets: number; problem?: string };
   getLastWorkingSetsForExercise(exerciseId: number, limit: number): Array<SetLog & { sessionDate: string }>;
   createSetLog(s: InsertSetLog): SetLog;
   updateSetLog(id: number, s: Partial<InsertSetLog>): SetLog;
@@ -704,6 +707,26 @@ export class DatabaseStorage implements IStorage {
   }
   getAllSetLogs(): SetLog[] {
     return db.select().from(setLogs).orderBy(asc(setLogs.sessionId), asc(setLogs.exerciseId), asc(setLogs.setNumber)).all();
+  }
+  // "I typed these in kg but the tracker was on lb": keep each set's number and
+  // change its unit, for one exercise in one session, and show that exercise
+  // in the new unit from now on. One transaction, so a refused weight (over
+  // the limit once relabelled) changes nothing.
+  relabelSessionExerciseUnit(sessionId: number, exerciseId: number, from: WeightUnit, to: WeightUnit): { sets: number; problem?: string } {
+    return sqlite.transaction(() => {
+      const rows = sqlite.prepare(
+        "SELECT id, weight_lb FROM set_logs WHERE session_id = ? AND exercise_id = ? AND weight_lb IS NOT NULL",
+      ).all(sessionId, exerciseId) as Array<{ id: number; weight_lb: number }>;
+      const update = sqlite.prepare("UPDATE set_logs SET weight_lb = ? WHERE id = ?");
+      for (const r of rows) {
+        const next = relabelWeightLb(r.weight_lb, from, to);
+        const problem = rangeProblem("set", { weightLb: next });
+        if (problem) return { sets: 0, problem: `${numberInUnit(r.weight_lb, from)} ${to} is outside what the tracker accepts. ${problem}` };
+      }
+      for (const r of rows) update.run(relabelWeightLb(r.weight_lb, from, to), r.id);
+      sqlite.prepare("UPDATE exercises SET preferred_unit = ? WHERE id = ?").run(to, exerciseId);
+      return { sets: rows.length };
+    })();
   }
   getWorkoutDays(): WorkoutDay[] {
     // A session only counts once a set has been logged in it: starting a

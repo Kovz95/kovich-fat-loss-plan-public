@@ -783,6 +783,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (problem) return res.status(400).json({ message: problem });
     res.json(storage.createWorkoutSession(parsed.data));
   });
+  // Sets typed under the wrong unit: keep the numbers, change the unit
+  // (100 lb becomes 100 kg), for one exercise in this session.
+  app.post("/api/workout-sessions/:id/relabel-unit", sessionExists, (req, res) => {
+    const { exerciseId, from, to } = req.body ?? {};
+    const isUnit = (u: unknown) => u === "lb" || u === "kg";
+    if (!isUnit(from) || !isUnit(to) || from === to) return res.status(400).json({ message: "Pick lb to kg or kg to lb." });
+    if (!Number.isInteger(exerciseId) || !storage.getExerciseById(exerciseId)) {
+      return res.status(404).json({ message: "This exercise no longer exists." });
+    }
+    const done = storage.relabelSessionExerciseUnit(parseInt(req.params.id), exerciseId, from, to);
+    if (done.problem) return res.status(400).json({ message: done.problem });
+    res.json({ ok: true, sets: done.sets, unit: to });
+  });
   app.patch("/api/workout-sessions/:id", sessionExists, (req, res) => {
     const problem = "date" in (req.body ?? {}) && !isRealDate(req.body.date) ? "Pick a valid date." : rangeProblem("session", req.body ?? {});
     if (problem) return res.status(400).json({ message: problem });
