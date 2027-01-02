@@ -92,6 +92,10 @@ export const COACH_OWNER_SWAPS = [
     file: "coach_rec_day1_barbell_row_v38.sql", variant: "coach_recovery", day: "Day 1",
     from: "Chest-supported dumbbell row (cluster)", to: "Bent-over barbell row (cluster)", ownerChoice: true,
   },
+  {
+    file: "coach_rec_day1_single_arm_lat_pull_v39.sql", variant: "coach_recovery", day: "Day 1",
+    from: "Tall-kneeling lat pull", to: "Single-arm kneeling lat pull (D-handle)", ownerChoice: false,
+  },
 ] as const;
 
 /** The coach plan (or its recovery version) as its migration inserts it, with the owner's later swaps applied. */

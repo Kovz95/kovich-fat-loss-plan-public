@@ -3,6 +3,13 @@
 export const LB_PER_KG = 2.20462262185;
 export type WeightUnit = "lb" | "kg";
 
+/** Cardio speed is written down in the machine's own unit; nothing converts it. */
+export type SpeedUnit = "mph" | "kmh";
+export const SPEED_UNITS: readonly SpeedUnit[] = ["kmh", "mph"];
+export const DEFAULT_SPEED_UNIT: SpeedUnit = "kmh";
+export const isSpeedUnit = (u: unknown): u is SpeedUnit => u === "mph" || u === "kmh";
+export const speedUnitLabel = (u: SpeedUnit) => (u === "kmh" ? "km/h" : "mph");
+
 /**
  * The number a stored weight stands for in `unit`, to two decimals. Two is
  * enough for every plate (1.25 kg) and clears the noise a kg <-> lb round trip

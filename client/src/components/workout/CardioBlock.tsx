@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { rangeProblem } from "@shared/limits";
-import type { Exercise, SetLog } from "@shared/schema";
+import type { Exercise, SetLog, Settings } from "@shared/schema";
+import { DEFAULT_SPEED_UNIT, SPEED_UNITS, isSpeedUnit, speedUnitLabel, type SpeedUnit } from "@shared/units";
 
 // ============================================================
 // A cardio line in a session. Cardio is logged as time, speed and incline,
@@ -26,11 +27,11 @@ export function cardioMinutes(s: Pick<SetLog, "durationMin" | "reps">): number {
 const fmtMin = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} min`;
 const fmtNum = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-/** "32 min · speed 3.5 · incline 10%" */
-export function cardioSummary(s: Pick<SetLog, "durationMin" | "reps" | "speed" | "incline">): string {
+/** "32 min · 5.5 km/h · incline 10%". An entry logged before the unit choice shows "speed 5.5". */
+export function cardioSummary(s: Pick<SetLog, "durationMin" | "reps" | "speed" | "speedUnit" | "incline">): string {
   return [
     fmtMin(cardioMinutes(s)),
-    s.speed != null ? `speed ${fmtNum(s.speed)}` : null,
+    s.speed == null ? null : isSpeedUnit(s.speedUnit) ? `${fmtNum(s.speed)} ${speedUnitLabel(s.speedUnit)}` : `speed ${fmtNum(s.speed)}`,
     s.incline != null ? `incline ${fmtNum(s.incline)}%` : null,
   ].filter(Boolean).join(" · ");
 }
@@ -73,6 +74,23 @@ export function CardioBlock({
   const [duration, setDuration] = useState("");
   const [speed, setSpeed] = useState("");
   const [incline, setIncline] = useState("");
+
+  // mph or km/h. Starts from what this cardio line last used (this session,
+  // then earlier ones), then the last unit picked anywhere, then km/h.
+  const { data: settings } = useQuery<Settings>({ queryKey: ["/api/settings"] });
+  const [pickedUnit, setPickedUnit] = useState<SpeedUnit | null>(null);
+  const usedBefore = [...entries].reverse().find((s) => isSpeedUnit(s.speedUnit))?.speedUnit ?? (isSpeedUnit(last?.speedUnit) ? last?.speedUnit : null);
+  const speedUnit: SpeedUnit = pickedUnit
+    ?? (isSpeedUnit(usedBefore) ? usedBefore : null)
+    ?? (isSpeedUnit(settings?.cardioSpeedUnit) ? settings.cardioSpeedUnit : null)
+    ?? DEFAULT_SPEED_UNIT;
+  const pickUnit = (u: SpeedUnit) => {
+    setPickedUnit(u);
+    // Remembered for other cardio lines and devices. The entry itself carries its own unit.
+    apiRequest("POST", "/api/settings/cardio-speed-unit", { unit: u })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["/api/settings"] }))
+      .catch(() => {});
+  };
   const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
   const refresh = () => {
@@ -83,7 +101,7 @@ export function CardioBlock({
   const add = useMutation({
     mutationFn: async () => {
       const durationMin = num(duration);
-      const entry = { durationMin, speed: num(speed), incline: num(incline) };
+      const entry = { durationMin, speed: num(speed), incline: num(incline), speedUnit: num(speed) == null ? null : speedUnit };
       if (durationMin == null || !(durationMin > 0)) throw new Error("Enter the time in minutes.");
       const problem = rangeProblem("set", entry);
       if (problem) throw new Error(problem);
@@ -107,8 +125,8 @@ export function CardioBlock({
   });
 
   const note = cardioNote(exercise.notes);
-  const field = (label: string, value: string, set: (v: string) => void, key: string, placeholder: string, step: string) => (
-    <div className="space-y-1">
+  const field = (label: string, value: string, set: (v: string) => void, key: string, placeholder: string, step: string, className = "") => (
+    <div className={`space-y-1 ${className}`}>
       <Label htmlFor={`input-cardio-${key}-${exercise.id}`} className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</Label>
       <Input
         id={`input-cardio-${key}-${exercise.id}`}
@@ -196,21 +214,47 @@ export function CardioBlock({
           </ul>
         )}
 
-        <div className="grid grid-cols-3 gap-2 items-end pt-1 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 items-end pt-1 sm:grid-cols-4">
           {field("Time (min)", duration, setDuration, "duration", targetMin != null ? String(targetMin) : "30", "1")}
-          {field("Speed", speed, setSpeed, "speed", "opt", "0.1")}
-          {field("Incline (%)", incline, setIncline, "incline", "opt", "0.5")}
+          <div className="order-3 col-span-2 space-y-1 sm:order-none sm:col-span-1">
+            <Label htmlFor={`input-cardio-speed-${exercise.id}`} className="text-[10px] uppercase tracking-wider text-muted-foreground">Speed</Label>
+            <div className="flex items-center gap-1.5">
+              <Input
+                id={`input-cardio-speed-${exercise.id}`}
+                data-testid={`input-cardio-speed-${exercise.id}`}
+                type="number" step="0.1" inputMode="decimal"
+                value={speed} onChange={(e) => setSpeed(e.target.value)}
+                placeholder="opt"
+                className="tabular-nums h-9 min-w-0 flex-1"
+              />
+              <div className="flex h-9 shrink-0 overflow-hidden rounded-md border border-border text-xs" role="group" aria-label="Speed unit">
+                {SPEED_UNITS.map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    data-testid={`button-speed-unit-${u}-${exercise.id}`}
+                    aria-pressed={speedUnit === u}
+                    onClick={() => pickUnit(u)}
+                    className={`px-2 ${speedUnit === u ? "bg-foreground text-background font-medium" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {speedUnitLabel(u)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          {field("Incline (%)", incline, setIncline, "incline", "opt", "0.5", "order-2 sm:order-none")}
           <Button
             data-testid={`button-log-cardio-${exercise.id}`}
             size="sm"
-            className="col-span-3 sm:col-span-1"
+            className="order-4 col-span-2 sm:order-none sm:col-span-1"
             onClick={() => add.mutate()}
             disabled={add.isPending || !duration.trim()}
           >
             {add.isPending ? "…" : "Log cardio"}
           </Button>
         </div>
-        <p className="text-[11px] text-muted-foreground">Speed is whatever the machine shows (mph or km/h). Speed and incline are optional.</p>
+        <p className="text-[11px] text-muted-foreground">Speed and incline are optional. The speed unit you pick is saved with the entry and offered first next time.</p>
       </div>
     </div>
   );

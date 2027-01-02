@@ -168,6 +168,12 @@ async function alerts() {
     const h = storage.getLastWorkingSetsForExercise(cardio.id, 5)[0] as any;
     return h?.durationMin === 32.5 && h?.speed === 6.2 && h?.incline === 10;
   })());
+  check("an entry from before the unit choice has no speed unit", entry.speedUnit == null);
+  const kmh = storage.createSetLog({ sessionId: session.id, exerciseId: cardio.id, setNumber: 2, weightLb: 0, reps: 10, durationMin: 10, speed: 9.5, speedUnit: "kmh", incline: 1 } as any);
+  check("a cardio entry keeps the unit its speed was written in", kmh.speedUnit === "kmh" && kmh.speed === 9.5);
+  check("history returns the unit too", (storage.getLastWorkingSetsForExercise(cardio.id, 5) as any[]).some((h) => h.speedUnit === "kmh"));
+  check("no speed unit is remembered until one is picked", storage.getSettings().cardioSpeedUnit == null);
+  check("the picked unit is remembered", storage.setCardioSpeedUnit("mph").cardioSpeedUnit === "mph" && storage.getSettings().cardioSpeedUnit === "mph");
   check("cardio alone is not a weight session for the Daily Log", storage.getWorkoutDays().length === 0);
   storage.createSetLog({ sessionId: session.id, exerciseId: lift.id, setNumber: 1, weightLb: 100, reps: 8 } as any);
   const days = storage.getWorkoutDays();

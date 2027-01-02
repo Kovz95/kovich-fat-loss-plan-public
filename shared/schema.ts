@@ -220,7 +220,8 @@ export const setLogs = sqliteTable("set_logs", {
   // also written to reps, rounded, with weight 0, so older code that counts a
   // logged set keeps working.
   durationMin: real("duration_min"),
-  speed: real("speed"),                          // as shown on the machine (mph or km/h)
+  speed: real("speed"),                          // as shown on the machine
+  speedUnit: text("speed_unit"),                 // "mph" | "kmh"; null on entries logged before the choice existed
   incline: real("incline"),                      // percent
 });
 export const insertSetLogSchema = createInsertSchema(setLogs).omit({ id: true });
@@ -255,6 +256,8 @@ export const settings = sqliteTable("settings", {
   // one of them unless it has its own rest set by hand (exercises.restCustom).
   restMainSeconds: integer("rest_main_seconds").default(120),
   restAccessorySeconds: integer("rest_accessory_seconds").default(75),
+  // The speed unit last picked on a cardio line ("mph" | "kmh"), offered first next time.
+  cardioSpeedUnit: text("cardio_speed_unit"),
 });
 
 export const insertSettingsSchema = createInsertSchema(settings).omit({ id: true });

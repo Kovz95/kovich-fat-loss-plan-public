@@ -24,7 +24,7 @@ import planSeed from "./planSeed.json";
 import { EXERCISE_LIBRARY } from "./exerciseLibrary";
 import { PHASE_SCHEDULE, weekStartDate, weekEndDate, weekAndPhase, moveReviewWeek, moveScanWeek, phaseDates } from "@shared/phaseSchedule";
 import { isDeficitPhase, overrideUntil, resolvePhase, scheduledPhase } from "@shared/activePhase";
-import { numberInUnit, relabelWeightLb, type WeightUnit } from "@shared/units";
+import { numberInUnit, relabelWeightLb, type SpeedUnit, type WeightUnit } from "@shared/units";
 import { rangeProblem } from "@shared/limits";
 
 /** Today's date where the user is (APP_TIMEZONE), not in UTC. */
@@ -288,7 +288,8 @@ CREATE INDEX IF NOT EXISTS idx_exercise_library_archived ON exercise_library(arc
 for (const col of ["rest_main_seconds INTEGER DEFAULT 120", "rest_accessory_seconds INTEGER DEFAULT 75"]) {
   try { sqlite.exec(`ALTER TABLE settings ADD COLUMN ${col}`); } catch (e) { /* column already exists */ }
 }
-for (const col of ["duration_min REAL", "speed REAL", "incline REAL"]) {
+try { sqlite.exec(`ALTER TABLE settings ADD COLUMN cardio_speed_unit TEXT`); } catch (e) { /* column already exists */ }
+for (const col of ["duration_min REAL", "speed REAL", "incline REAL", "speed_unit TEXT"]) {
   try { sqlite.exec(`ALTER TABLE set_logs ADD COLUMN ${col}`); } catch (e) { /* column already exists */ }
 }
 try {
@@ -425,6 +426,7 @@ export interface IStorage {
   updateSettings(s: InsertSettings): Settings;
   setWeightUnitForAll(unit: "lb" | "kg"): { settings: Settings; unpinned: number };
   setRestTimers(t: { restMainSeconds?: number; restAccessorySeconds?: number }): Settings;
+  setCardioSpeedUnit(unit: SpeedUnit): Settings;
   // Closed-app alerts
   getPushSubscriptions(): PushSub[];
   savePushSubscription(s: PushSub): void;
@@ -591,6 +593,12 @@ export class DatabaseStorage implements IStorage {
     if (t.restAccessorySeconds != null) patch.restAccessorySeconds = t.restAccessorySeconds;
     if (Object.keys(patch).length === 0) return existing;
     return db.update(settings).set(patch).where(eq(settings.id, existing.id)).returning().get();
+  }
+
+  setCardioSpeedUnit(unit: SpeedUnit): Settings {
+    const existing = db.select().from(settings).get();
+    if (!existing) throw new Error("settings row missing");
+    return db.update(settings).set({ cardioSpeedUnit: unit }).where(eq(settings.id, existing.id)).returning().get();
   }
 
   // ========================= CLOSED-APP ALERTS =========================
@@ -765,7 +773,7 @@ export class DatabaseStorage implements IStorage {
     return rows.map(r => ({
       id: r.id, sessionId: r.session_id, exerciseId: r.exercise_id, setNumber: r.set_number,
       weightLb: r.weight_lb, reps: r.reps, rpe: r.rpe,
-      durationMin: r.duration_min ?? null, speed: r.speed ?? null, incline: r.incline ?? null,
+      durationMin: r.duration_min ?? null, speed: r.speed ?? null, incline: r.incline ?? null, speedUnit: r.speed_unit ?? null,
       isWarmup: !!r.is_warmup, isWorking: !!r.is_working, failed: !!r.failed,
       notes: r.notes, sessionDate: r.sessionDate,
     }));
