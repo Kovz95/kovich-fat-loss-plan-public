@@ -14,11 +14,6 @@ self.addEventListener("push", (event) => {
   // Mac display without running this code at all. Anywhere else it arrives
   // here, with the same words under `notification`.
   if (data.notification) data = { ...data, ...data.notification };
-  // Sound test: a notification with nothing but its words, to compare with the full one.
-  if (data.mode === "bare") {
-    event.waitUntil(self.registration.showNotification(data.title || "Rest complete", { body: data.body || "" }));
-    return;
-  }
   // A notification is always shown: iOS withdraws the subscription of an app
   // that receives pushes without showing one.
   event.waitUntil(

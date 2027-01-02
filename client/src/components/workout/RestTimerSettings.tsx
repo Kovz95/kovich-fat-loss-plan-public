@@ -130,14 +130,10 @@ export function RestTimerSettings() {
   };
   const test = async () => {
     try {
-      const r = await (await apiRequest("POST", "/api/push/test", { delaySeconds: TEST_DELAY_S })).json();
-      const n = r.alerts ?? 1, gap = r.gapSeconds ?? 0;
-      toast({
-        title: `${n} test alerts, starting in ${TEST_DELAY_S} seconds`,
-        description: `Lock your phone now. They arrive ${gap} seconds apart, numbered 1 to ${n}. Note which ones make a sound.`,
-      });
-      // If the app stays open, still show the outcome once the last alert has gone out.
-      setTimeout(reload, (TEST_DELAY_S + (n - 1) * gap + 4) * 1000);
+      await apiRequest("POST", "/api/push/test", { delaySeconds: TEST_DELAY_S });
+      toast({ title: `Test alert in ${TEST_DELAY_S} seconds`, description: "Close the app or lock your phone now to check that it rings." });
+      // If the app stays open, still show the outcome once the alert has gone out.
+      setTimeout(reload, (TEST_DELAY_S + 4) * 1000);
     } catch (e: any) {
       toast({ title: "Test not sent", description: e?.message, variant: "destructive" });
     }
@@ -184,7 +180,7 @@ export function RestTimerSettings() {
                 </Button>
               )}
               <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={test} data-testid="button-test-alert">
-                Sound test (4 alerts)
+                Test in {TEST_DELAY_S} s
               </Button>
               <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={disable} disabled={busy} data-testid="button-alerts-off">
                 Turn off
