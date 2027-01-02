@@ -128,6 +128,14 @@ async function alerts() {
     decl.web_push === 8030 && decl.notification.title === "T" && decl.notification.body === "B" && decl.notification.silent === false);
   check("tapping it opens the tracker", decl.notification.navigate === "https://fat.example.com/#/workout-tracker");
   check("the service worker can still read it", decl.title === "T" && decl.body === "B" && decl.tag === "rest-timer");
+  const bareDecl = JSON.parse(push.buildPayload({ title: "T", body: "B", tag: "x" }, "https://fat.example.com", "declarative-bare"));
+  check("sound test, bare declarative: only title, body and where to go",
+    bareDecl.web_push === 8030 && Object.keys(bareDecl).length === 2 && Object.keys(bareDecl.notification).sort().join() === "body,navigate,title");
+  const viaWorker = JSON.parse(push.buildPayload({ title: "T", body: "B", tag: "x" }, "https://fat.example.com", "worker"));
+  check("sound test, service worker: not declarative, so the worker shows it", viaWorker.web_push === undefined && viaWorker.title === "T" && viaWorker.tag === "x");
+  const bareWorker = JSON.parse(push.buildPayload({ title: "T", body: "B", tag: "x" }, "https://fat.example.com", "worker-bare"));
+  check("sound test, bare service worker: marked bare, no tag", bareWorker.mode === "bare" && bareWorker.tag === undefined && bareWorker.web_push === undefined);
+  check("the sound test covers all four kinds", push.SOUND_TEST.length === 4 && new Set(push.SOUND_TEST).size === 4);
   push.rememberOrigin("http://fat.example.com");
   check("a plain-http address is not remembered", storage.getKv("vapid_subject") === undefined);
   push.rememberOrigin("https://fat.example.com/some/page");

@@ -236,10 +236,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (storage.getPushSubscriptions().length === 0) {
       return res.status(400).json({ message: "No device has alerts turned on yet." });
     }
-    setTimeout(() => {
-      void push.sendToAll({ title: "Test alert", body: "This is how the rest timer will ring when the app is closed.", tag: "rest-timer" }, "test");
-    }, delayS * 1000);
-    res.json({ ok: true, inSeconds: delayS });
+    // Sound test: the same alert built four ways, numbered, a few seconds apart,
+    // so it can be seen which kind the phone plays a sound for.
+    push.SOUND_TEST.forEach((variant, i) => {
+      setTimeout(() => {
+        void push.sendToAll({
+          title: `Test ${i + 1} of ${push.SOUND_TEST.length}`,
+          body: "Did this one make a sound?",
+          tag: `rest-timer-test-${i + 1}`,
+        }, "test", variant);
+      }, (delayS + i * push.SOUND_TEST_GAP_S) * 1000);
+    });
+    res.json({ ok: true, inSeconds: delayS, alerts: push.SOUND_TEST.length, gapSeconds: push.SOUND_TEST_GAP_S });
   });
   // The running rest: the tracker reports when it ends, and clears it on
   // pause, dismiss, or when it finishes with the app on screen.

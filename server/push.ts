@@ -59,6 +59,17 @@ export function rememberOrigin(origin: unknown): void {
 }
 
 export type Alert = { title: string; body: string; tag: string };
+/**
+ * How an alert is built.
+ *  - declarative:      shown by the phone itself, with tag and silent:false (what rest alerts use)
+ *  - declarative-bare: shown by the phone itself, title and body only
+ *  - worker:           shown by the service worker with its full options
+ *  - worker-bare:      shown by the service worker, title and body only
+ */
+export type Variant = "declarative" | "declarative-bare" | "worker" | "worker-bare";
+export const SOUND_TEST: readonly Variant[] = ["declarative", "declarative-bare", "worker", "worker-bare"];
+/** Seconds between the sound test's alerts: far enough apart that the phone treats each as its own. */
+export const SOUND_TEST_GAP_S = 12;
 type Sender = (sub: PushSub, payload: string) => Promise<void>;
 
 /**
@@ -68,8 +79,15 @@ type Sender = (sub: PushSub, payload: string) => Promise<void>;
  * step that most often fails on iOS. Browsers that don't know the format hand
  * the same JSON to the service worker, which reads title / body / tag from it.
  */
-export function buildPayload(alert: Alert, origin: string | undefined): string {
+export function buildPayload(alert: Alert, origin: string | undefined, variant: Variant = "declarative"): string {
+  // The sound test sends the same alert built four ways, to find which kind
+  // an iPhone plays a sound for.
+  if (variant === "worker") return JSON.stringify(alert);
+  if (variant === "worker-bare") return JSON.stringify({ title: alert.title, body: alert.body, mode: "bare" });
   if (!origin) return JSON.stringify(alert);
+  if (variant === "declarative-bare") {
+    return JSON.stringify({ web_push: 8030, notification: { title: alert.title, body: alert.body, navigate: `${origin}/#/workout-tracker` } });
+  }
   return JSON.stringify({
     web_push: 8030,
     notification: {
@@ -89,6 +107,7 @@ export function buildPayload(alert: Alert, origin: string | undefined): string {
 export type SendResult = {
   at: string;                 // ISO time
   kind: "rest" | "test";
+  variant?: Variant;
   devices: number;            // devices it was sent to
   accepted: number;           // the push service said yes
   errors: { host: string; status: number | null; reason: string }[];
@@ -100,7 +119,7 @@ export function recentResults(): SendResult[] {
 }
 function record(r: SendResult): void {
   storage.setKv(KV_RESULTS, JSON.stringify([r, ...recentResults()].slice(0, KEEP_RESULTS)));
-  console.log(`[push] ${r.kind}: ${r.devices} device(s), ${r.accepted} accepted` +
+  console.log(`[push] ${r.kind}${r.variant ? ` (${r.variant})` : ""}: ${r.devices} device(s), ${r.accepted} accepted` +
     r.errors.map((e) => `, ${e.host} ${e.status ? `refused ${e.status}` : "not reached"}: ${e.reason}`).join(""));
 }
 const hostOf = (endpoint: string) => { try { return new URL(endpoint).hostname; } catch { return "?"; } };
@@ -122,10 +141,10 @@ let sender: Sender = realSender;
 export function setSenderForTests(s: Sender | null): void { sender = s ?? realSender; }
 
 /** Send one alert to every device, and record what the push services answered. */
-export async function sendToAll(alert: Alert, kind: SendResult["kind"] = "rest"): Promise<{ sent: number; failed: number }> {
-  const payload = buildPayload(alert, storage.getKv(KV_SUBJECT));
+export async function sendToAll(alert: Alert, kind: SendResult["kind"] = "rest", variant: Variant = "declarative"): Promise<{ sent: number; failed: number }> {
+  const payload = buildPayload(alert, storage.getKv(KV_SUBJECT), variant);
   const subs = storage.getPushSubscriptions();
-  const result: SendResult = { at: new Date().toISOString(), kind, devices: subs.length, accepted: 0, errors: [] };
+  const result: SendResult = { at: new Date().toISOString(), kind, variant, devices: subs.length, accepted: 0, errors: [] };
   for (const sub of subs) {
     try { await sender(sub, payload); result.accepted++; }
     catch (e: any) {
