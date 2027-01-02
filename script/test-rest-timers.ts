@@ -15,6 +15,7 @@ import {
   isCardioExercise, DEFAULT_REST_MAIN_S, DEFAULT_REST_ACCESSORY_S, REST_TIMER_CHOICES,
 } from "../shared/restTimers";
 import { rangeProblem } from "../shared/limits";
+import { buildRingTrack, ringSamples, RING_SAMPLE_RATE, RING_SECONDS } from "../client/src/lib/ringTrack";
 
 let failures = 0;
 function check(name: string, cond: boolean, detail = "") {
@@ -66,6 +67,30 @@ check("cardio entry in range is fine", rangeProblem("set", { durationMin: 32.5, 
 check("cardio time over 10 hours refused", rangeProblem("set", { durationMin: 601 }) !== null);
 check("impossible incline refused", rangeProblem("set", { incline: 80 }) !== null);
 check("negative speed refused", rangeProblem("set", { speed: -1 }) !== null);
+
+console.log("Loud ring track");
+{
+  const wav = buildRingTrack(90);
+  const v = new DataView(wav.buffer);
+  const tag = (at: number) => String.fromCharCode(wav[at], wav[at + 1], wav[at + 2], wav[at + 3]);
+  const samples = (wav.length - 44) / 2;
+  const at = (sec: number) => v.getInt16(44 + Math.round(sec * RING_SAMPLE_RATE) * 2, true);
+  const peak = (from: number, to: number) => { let p = 0; for (let t = Math.round(from * RING_SAMPLE_RATE); t < Math.round(to * RING_SAMPLE_RATE); t++) p = Math.max(p, Math.abs(v.getInt16(44 + t * 2, true))); return p; };
+  check("it is a WAV file", tag(0) === "RIFF" && tag(8) === "WAVE" && tag(36) === "data");
+  check("mono, 16-bit, at the stated sample rate", v.getUint16(22, true) === 1 && v.getUint16(34, true) === 16 && v.getUint32(24, true) === RING_SAMPLE_RATE);
+  check("the sizes in the header match the file", v.getUint32(40, true) === samples * 2 && v.getUint32(4, true) === wav.length - 8);
+  check("it lasts the rest plus the ring", Math.abs(samples / RING_SAMPLE_RATE - (90 + RING_SECONDS + 0.3)) < 0.01, String(samples / RING_SAMPLE_RATE));
+  check("the rest itself is inaudible (at most one step)", peak(0, 89.9) <= 1);
+  check("but it is not digital silence", (() => { let nz = 0; for (let t = 0; t < 8000; t++) if (at(t / RING_SAMPLE_RATE) !== 0) nz++; return nz > 1000; })());
+  check("the ring starts when the rest ends, and it is loud", peak(90, 90.1) > 20000, String(peak(90, 90.1)));
+  check("nothing rings early", peak(89, 89.99) <= 1);
+  check("the ring has gaps between bursts", peak(90.5, 90.8) <= 1, String(peak(90.5, 90.8)));
+  check("the ring runs about three seconds", RING_SECONDS > 2.5 && RING_SECONDS < 4, String(RING_SECONDS));
+  check("no sample clips", ringSamples().every((x) => Math.abs(x) <= 1));
+  const blip = buildRingTrack(0.25, undefined, false);
+  check("the unlock blip has no ring in it", (blip.length - 44) / 2 === 2000 && (() => { const b = new DataView(blip.buffer); for (let i = 44; i < blip.length; i += 2) if (Math.abs(b.getInt16(i, true)) > 1) return false; return true; })());
+  check("a 15-minute rest builds", buildRingTrack(900).length === 44 + Math.round((900 + 0.3) * RING_SAMPLE_RATE + ringSamples().length) * 2);
+}
 
 async function alerts() {
   // server/storage opens data.db in the working folder: give it an empty one.

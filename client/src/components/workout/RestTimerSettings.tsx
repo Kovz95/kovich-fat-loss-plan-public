@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BellRing, Timer } from "lucide-react";
+import { BellRing, Timer, Volume2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { LOUD_RING_CHANGED, loudRingOn, setLoudRing, startRingTrack } from "@/lib/loudRing";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -16,6 +18,7 @@ import { ALERTS_CHANGED, getAlertState, serverAlertStatus, turnOffAlerts, turnOn
 // ============================================================
 
 const TEST_DELAY_S = 10;
+const RING_TEST_DELAY_S = 8;
 
 const serviceName = (host: string) =>
   /push\.apple\.com$/.test(host) ? "Apple" : /googleapis\.com$/.test(host) ? "Google" : /mozilla\.com$/.test(host) ? "Mozilla" : host;
@@ -138,6 +141,20 @@ export function RestTimerSettings() {
       toast({ title: "Test not sent", description: e?.message, variant: "destructive" });
     }
   };
+  // Loud ring: the rest as an audio track that ends in a ring (lib/loudRing.ts).
+  const [loud, setLoud] = useState(loudRingOn());
+  useEffect(() => {
+    const read = () => setLoud(loudRingOn());
+    window.addEventListener(LOUD_RING_CHANGED, read);
+    return () => window.removeEventListener(LOUD_RING_CHANGED, read);
+  }, []);
+  const testRing = async () => {
+    // Started inside this tap, which is what lets the phone play it.
+    const ok = await startRingTrack(Date.now() + RING_TEST_DELAY_S * 1000, "Test");
+    if (ok) toast({ title: `Rings in ${RING_TEST_DELAY_S} seconds`, description: "Lock your phone now. Turn the volume up with the side buttons if it is quiet." });
+    else toast({ title: "The phone would not play it", description: "Tap the button again. If it still fails, this phone's browser blocks audio here.", variant: "destructive" });
+  };
+
   // "On" here but the server holds no phone: the registration was lost on the way.
   const unregistered = alerts === "on" && server != null && server.devices === 0;
   const last = alerts === "on" && server?.last ? lastAlertLine(server.last) : null;
@@ -210,6 +227,25 @@ export function RestTimerSettings() {
             {last.text}
           </p>
         )}
+      </div>
+
+      <div className="border-t border-border pt-3 text-xs" data-testid="loud-ring">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label className="inline-flex items-center gap-1.5 font-medium" htmlFor="switch-loud-ring">
+            <Volume2 className="h-3.5 w-3.5" aria-hidden="true" /> Loud ring
+          </label>
+          <Switch id="switch-loud-ring" data-testid="switch-loud-ring" checked={loud} onCheckedChange={(on) => setLoudRing(on)} />
+          {loud && (
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={testRing} data-testid="button-test-ring">
+              Test in {RING_TEST_DELAY_S} s
+            </Button>
+          )}
+        </div>
+        <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+          Plays the ring as audio, so it sounds with the phone locked or on silent, at the volume set with the side
+          buttons. While a rest counts down it pauses music playing from other apps on this phone, and if you start
+          that music again the ring for that rest is lost. This device only.
+        </p>
       </div>
     </div>
   );

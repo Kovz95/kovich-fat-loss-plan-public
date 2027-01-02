@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { X as XIcon, Timer, Pause, Play } from "lucide-react";
+import { LOUD_RING_CHANGED, loudRingOn, ringTrackFor, startRingTrack, stopRingTrack, unlockLoudRing } from "@/lib/loudRing";
 import { ALERTS_CHANGED, alertsKnownOn, clearShownAlerts, getAlertState, reportRestToServer, turnOnAlerts, type AlertState } from "@/lib/push";
 
 // ============================================================
@@ -101,6 +102,8 @@ function readRestState(): RestState {
     return isStale(parsed, Date.now()) ? REST_DEFAULT : parsed;
   } catch { return REST_DEFAULT; }
 }
+const isRunning = (s: RestState) => s.endsAt != null && s.pausedRemainingSeconds == null && s.endsAt > Date.now();
+
 /** Keep the server's alert in step with the timer on screen. */
 function reportToServer(s: RestState) {
   const running = s.endsAt != null && s.pausedRemainingSeconds == null && s.endsAt > Date.now();
@@ -125,6 +128,36 @@ export function RestTimer() {
     window.addEventListener(ALERTS_CHANGED, read);
     return () => window.removeEventListener(ALERTS_CHANGED, read);
   }, []);
+  // Loud ring: the rest as an audio track that ends in a ring (lib/loudRing.ts).
+  // `ringBlocked` is the phone refusing to start audio until the screen is tapped.
+  const [ringBlocked, setRingBlocked] = useState(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const syncRing = (s: RestState) => {
+    if (!loudRingOn() || !isRunning(s)) {
+      // A rest that just ran out is still playing its ring: leave that alone.
+      const ringing = s.endsAt != null && s.pausedRemainingSeconds == null && ringTrackFor() === s.endsAt;
+      if (!ringing || !loudRingOn()) stopRingTrack();
+      setRingBlocked(false);
+      return;
+    }
+    if (ringTrackFor() === s.endsAt) return;
+    void startRingTrack(s.endsAt as number, s.exerciseName).then((ok) => setRingBlocked(!ok && isRunning(stateRef.current)));
+  };
+  useEffect(() => {
+    // Any tap: let the phone play audio from this page later, and pick a
+    // running rest back up (after a reload, or when the phone refused earlier).
+    const onTap = () => {
+      if (!loudRingOn()) return;
+      if (isRunning(stateRef.current)) syncRing(stateRef.current);   // starting the track in a tap also unlocks
+      else unlockLoudRing();
+    };
+    const onSwitch = () => syncRing(stateRef.current);
+    window.addEventListener("pointerdown", onTap);
+    window.addEventListener(LOUD_RING_CHANGED, onSwitch);
+    return () => { window.removeEventListener("pointerdown", onTap); window.removeEventListener(LOUD_RING_CHANGED, onSwitch); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const turnOn = async () => {
     setAlertProblem(null);
     try {
@@ -151,7 +184,7 @@ export function RestTimer() {
       beepedRef.current = false;
       writeRestState(next);
       setState(next);
-      reportToServer(next);
+      reportToServer(next); syncRing(next);
     };
     window.addEventListener("start-rest-timer", handler as any);
     return () => window.removeEventListener("start-rest-timer", handler as any);
@@ -192,6 +225,8 @@ export function RestTimer() {
     // Back after the page was asleep: the notification already rang on a
     // device with alerts on, so don't ring again minutes later.
     if (late && alertsKnownOn()) return;
+    // The loud ring's own track ends in the ring for this rest: don't beep over it.
+    if (ringTrackFor() === state.endsAt) return;
     if ("vibrate" in navigator) try { (navigator as any).vibrate([200, 100, 200, 100, 200]); } catch {}
     playRestCompleteBeep();
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -216,14 +251,14 @@ export function RestTimer() {
   const pause = () => {
     const remain = Math.ceil(Math.max(0, (state.endsAt ?? now) - now) / 1000);
     const next: RestState = { ...state, pausedRemainingSeconds: remain };
-    writeRestState(next); setState(next); reportToServer(next);
+    writeRestState(next); setState(next); reportToServer(next); syncRing(next);
   };
   const resume = () => {
     if (state.pausedRemainingSeconds == null) return;
     const next: RestState = { ...state, endsAt: Date.now() + state.pausedRemainingSeconds * 1000, pausedRemainingSeconds: null, dismissedAt: null };
     beepedRef.current = false;
     primeAudio();
-    writeRestState(next); setState(next); reportToServer(next);
+    writeRestState(next); setState(next); reportToServer(next); syncRing(next);
   };
   const bump = (delta: number) => {
     if (state.pausedRemainingSeconds != null) {
@@ -236,12 +271,12 @@ export function RestTimer() {
       const newEndsAt = Math.max(Date.now(), base + delta * 1000);
       const next: RestState = { ...state, endsAt: newEndsAt };
       if (delta > 0) beepedRef.current = false;
-      writeRestState(next); setState(next); reportToServer(next);
+      writeRestState(next); setState(next); reportToServer(next); syncRing(next);
     }
   };
   const dismiss = () => {
     const next: RestState = REST_DEFAULT;
-    writeRestState(next); setState(next); reportToServer(next);
+    writeRestState(next); setState(next); reportToServer(next); syncRing(next);
   };
 
   return (
@@ -286,6 +321,11 @@ export function RestTimer() {
               </>
             ) : "Won't ring if you close the app: notifications are blocked for it in your phone's settings."}
             {alertProblem && <span role="alert" className="mt-1 block text-destructive">{alertProblem}</span>}
+          </div>
+        )}
+        {ringBlocked && !showAlert && (
+          <div className="mt-2 border-t border-border pt-2 text-[11px] leading-snug text-chart-2" data-testid="rest-timer-ring-blocked">
+            The loud ring has not started. Tap anywhere on the screen to start it.
           </div>
         )}
       </div>
