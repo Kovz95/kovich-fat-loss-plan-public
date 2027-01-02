@@ -124,6 +124,12 @@ The message is a declarative push (`web_push: 8030`), which iPhone shows without
 push service answered to the last few alerts is kept in `app_kv` and shown under the switch; the **Alerts report
 (read-only)** workflow prints the same, with the number of registered devices, and no addresses or keys.
 
+**Loud ring** (a per-device switch under the timers) is for phones where that notification arrives without sound. It
+plays the rest as one audio track, near-silence for the length of the rest and a ring at the end
+(`client/src/lib/ringTrack.ts`, `loudRing.ts`), because audio that is already playing keeps playing when the phone
+locks, while a page's timers stop. It sounds on silent, at the media volume, and it pauses music from other apps on the
+same phone for as long as a rest runs.
+
 Cardio lines are logged as time, speed and incline (`set_logs.duration_min`, `speed`, `incline`).
 
 ## HTTPS
